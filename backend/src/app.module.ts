@@ -1,0 +1,35 @@
+import { Module } from '@nestjs/common';
+import { AuthenticationModule } from '@nestjs/authentication';
+import { AuthorizationModule } from '@nestjs/authorization';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { envValidationSchema } from './config/env.validation';
+import { HealthModule } from './health/health.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { BranchesModule } from './modules/branches/branches.module';
+import { CategoriesModule } from './modules/categories/categories.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: ['.env', '../.env'],
+      validationSchema: envValidationSchema,
+    }),
+    AuthenticationModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        accessToken: {
+          key: config.getOrThrow<string>('JWT_SECRET'),
+          ttl: `${config.getOrThrow<number>('JWT_EXPIRE_MINUTES')}m`,
+        },
+        refreshToken: false,
+      }),
+    }),
+    AuthorizationModule.forRoot(),
+    AuthModule,
+    BranchesModule,
+    CategoriesModule,
+    HealthModule,
+  ],
+})
+export class AppModule {}

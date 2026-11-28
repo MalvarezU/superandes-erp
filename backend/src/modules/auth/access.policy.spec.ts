@@ -1,0 +1,45 @@
+import { AccessPolicy } from './access.policy';
+import type { AuthUser } from './auth.types';
+
+const user = (overrides: Partial<AuthUser>): AuthUser => ({
+  id: 1,
+  name: 'Test User',
+  email: 'user@superandes.test',
+  role: 'CASHIER',
+  branchId: 1,
+  isActive: true,
+  ...overrides,
+});
+
+describe('AccessPolicy', () => {
+  const policy = new AccessPolicy();
+
+  it('allows only active administrators to manage master data', () => {
+    expect(policy.manage(user({ role: 'ADMIN' }))).toBe(true);
+    expect(policy.manage(user({ role: 'MANAGER' }))).toBe(false);
+    expect(policy.manage(user({ role: 'ADMIN', isActive: false }))).toBe(false);
+    expect(policy.manage(null)).toBe(false);
+  });
+
+  it('restricts managers and cashiers to their assigned branch', () => {
+    expect(policy.accessBranch(user({ role: 'MANAGER', branchId: 1 }), 1)).toBe(
+      true,
+    );
+    expect(policy.accessBranch(user({ role: 'MANAGER', branchId: 1 }), 2)).toBe(
+      false,
+    );
+    expect(policy.accessBranch(user({ role: 'CASHIER', branchId: 2 }), 1)).toBe(
+      false,
+    );
+  });
+
+  it('allows administrators and buyers to access every active branch', () => {
+    expect(
+      policy.accessBranch(user({ role: 'ADMIN', branchId: null }), 2),
+    ).toBe(true);
+    expect(
+      policy.accessBranch(user({ role: 'BUYER', branchId: null }), 2),
+    ).toBe(true);
+    expect(policy.accessBranch(null, 1)).toBe(false);
+  });
+});
