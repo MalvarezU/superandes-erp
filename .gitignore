@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Builds
+dist/
+build/
+.next/
+out/
+coverage/
+
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Databases and backups
+*.db
+*.sqlite
+*.sql
+!prisma/migrations/**/*.sql
+
+# Logs and temporary files
+*.log
+*.tmp
+.DS_Store
+
+# Prisma local artifacts
+backend/prisma/dev.db*
+backend/prisma/*.db
+
+# OpenCode
+.atl/
