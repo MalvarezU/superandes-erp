@@ -21,7 +21,7 @@ coverage/
 *.db
 *.sqlite
 *.sql
-!prisma/migrations/**/*.sql
+!**/prisma/migrations/**/*.sql
 
 # Logs and temporary files
 *.log

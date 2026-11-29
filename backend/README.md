@@ -2,7 +2,7 @@
 
 NestJS 12 CommonJS API with Prisma 7, MariaDB, first-party authentication and authorization, Jest and Supertest.
 
-This MVP implements configuration, health checks, JWT sign-in, role and branch-scope policies, and administration for users, categories and branches. Sales, purchasing, KPI and AI endpoints are intentionally not implemented yet.
+This MVP implements configuration, health checks, JWT sign-in, role and branch-scope policies, administration for users, categories and branches, and the products, suppliers and inventory modules. Sales, purchasing, KPI and AI endpoints are intentionally not implemented yet.
 
 ## Requirements
 
@@ -57,6 +57,12 @@ These credentials are for the local fictional demo only. The seed refuses to run
 - `GET/POST /api/v1/branches` and `GET/POST /api/v1/users` require `ADMIN`.
 - `PUT /api/v1/{users|categories|branches}/:id` updates a record.
 - `DELETE /api/v1/{users|categories|branches}/:id` deactivates the record and returns HTTP 200. It never performs a physical delete.
+- `GET /api/v1/products` accepts `q`, `categoryId`, `active`, `page` and `pageSize`, and returns `{ items, total, page, pageSize, totalPages }`. Any authenticated user can read products; only `ADMIN` can create, update or deactivate them.
+- `POST /api/v1/products` returns HTTP 201. Duplicate SKUs return HTTP 409. `DELETE /api/v1/products/:id` soft-deletes only products without movement, sale-item or purchase-item history; otherwise it returns HTTP 409. `PATCH /api/v1/products/:id/deactivate` is the explicit soft-deactivation path for products with history.
+- `GET/POST /api/v1/suppliers` and `GET/PUT/DELETE /api/v1/suppliers/:id` are available to `ADMIN` and `BUYER`. Lead time must be greater than zero. A supplier with any historical purchase order cannot be deactivated.
+- `GET /api/v1/inventory` accepts `branchId`, `categoryId`, `status` (`normal`, `bajo`, `agotado`), `page` and `pageSize`. `GET /api/v1/inventory/critical` returns stock-out and low-stock rows. `GET /api/v1/inventory/movements` returns paginated movement history.
+- `POST /api/v1/inventory/adjustments` accepts `{ productId, branchId, delta, reason }` and returns HTTP 201 with the updated stock row and movement. The reason must contain 10–180 characters. Stock, movement and audit log are written in one transaction.
+- New product, supplier and inventory schemas return HTTP 422 for invalid business data. The existing class-validator endpoints keep their HTTP 400 validation contract.
 
 All errors use:
 
@@ -72,6 +78,14 @@ All errors use:
 
 `DELETE` is a soft-delete operation. Users cannot deactivate themselves, and the last active administrator cannot be demoted or deactivated.
 
+### Catalog and inventory rules
+
+- Product cost and sale price must be non-negative, and `salePrice >= cost`. This MVP intentionally has no below-cost override; the PRD exception can be added later with an explicit administrator confirmation and audit record.
+- A product must reference an active category. Deactivated products keep their SKU and cannot be reused.
+- Inventory status prioritizes `agotado` at quantity zero, then `bajo` for positive quantity at or below `minStock`, then `normal`.
+- `MANAGER` and `CASHIER` can only read inventory and movements from their assigned branch. `MANAGER` can adjust only that branch; `CASHIER` cannot adjust stock. `ADMIN` can access and adjust every branch. `BUYER` can read stock and critical inventory across branches, but cannot adjust stock or read movement history.
+- Product and supplier deactivation, and every inventory adjustment, write an `audit_log` record in the same transaction as the state change.
+
 ## Prisma commands
 
 ```bash
@@ -84,7 +98,7 @@ npm run prisma:studio
 
 `npm run prisma:reset` is destructive and drops the configured database. Use it only with an explicit backup and approval.
 
-The initial migration creates all 15 PRD tables, enums, relations and indexes. The deterministic seed creates 4 branches, 8 categories, 5 users, 8 suppliers, 16 products, 64 inventory rows and 4 fictional customers. It is idempotent and never deletes existing rows. Seven analytical seed scenarios are marked as `TODO(seed-scenario-1)` through `TODO(seed-scenario-7)` in `prisma/seed.ts`.
+The initial migration creates all 15 PRD tables, enums, relations and indexes. A later migration adds non-negative price, cost, minimum-stock and inventory checks, the `salePrice >= cost` check, and a positive supplier lead-time check. The deterministic seed creates 4 branches, 8 categories, 5 users, 8 suppliers, 16 products, 64 inventory rows and 4 fictional customers. Inventory includes normal, low and stocked-out examples. The seed is idempotent and never deletes existing rows. Seven analytical seed scenarios are marked as `TODO(seed-scenario-1)` through `TODO(seed-scenario-7)` in `prisma/seed.ts`.
 
 ## Tests
 
@@ -95,7 +109,7 @@ npm run build
 npm run lint
 ```
 
-Unit and E2E tests replace `PrismaService` with an in-memory double, so they do not require a running database. E2E tests exercise the real Nest application, global guards, validation pipe, exception filter, CORS and Swagger setup.
+Unit and E2E tests replace `PrismaService` with an in-memory double, so they do not require a running database. E2E tests exercise the real Nest application, global guards, validation pipe, exception filter, CORS and Swagger setup. Catalog and inventory coverage includes CP-01, CP-02, CP-03, CP-08 and CP-13, branch isolation, role permissions, atomic adjustments and audit rollback.
 
 ## Troubleshooting
 

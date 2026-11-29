@@ -7,6 +7,9 @@ import { HealthModule } from './health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BranchesModule } from './modules/branches/branches.module';
 import { CategoriesModule } from './modules/categories/categories.module';
+import { ProductsModule } from './modules/products/products.module';
+import { SuppliersModule } from './modules/suppliers/suppliers.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
 
 @Module({
   imports: [
@@ -29,6 +32,9 @@ import { CategoriesModule } from './modules/categories/categories.module';
     AuthModule,
     BranchesModule,
     CategoriesModule,
+    ProductsModule,
+    SuppliersModule,
+    InventoryModule,
     HealthModule,
   ],
 })

@@ -239,9 +239,17 @@ async function seed(): Promise<void> {
     products.push(product);
   }
 
-  for (const product of products) {
+  for (const [productIndex, product] of products.entries()) {
     for (const branch of branchData) {
-      const quantity = ((product.id * 7 + branch.id * 3 + randomSeed) % 24) + 4;
+      const baseQuantity =
+        ((product.id * 7 + branch.id * 3 + randomSeed) % 24) + 4;
+      const scenario = (productIndex + branch.id) % 12;
+      const quantity =
+        scenario === 0
+          ? 0
+          : scenario <= 2
+            ? Math.max(1, product.minStock - 1)
+            : Math.max(product.minStock + 1, baseQuantity);
       await prisma.inventory.upsert({
         where: {
           productId_branchId: { productId: product.id, branchId: branch.id },

@@ -12,4 +12,27 @@ export class AccessPolicy {
     if (user.role === 'ADMIN' || user.role === 'BUYER') return true;
     return user.branchId === branchId;
   }
+
+  manageSuppliers(user: AuthUser | null): boolean {
+    return !!user?.isActive && (user.role === 'ADMIN' || user.role === 'BUYER');
+  }
+
+  readInventory(user: AuthUser | null): boolean {
+    return !!user?.isActive;
+  }
+
+  readInventoryHistory(user: AuthUser | null): boolean {
+    return (
+      !!user?.isActive &&
+      (user.role === 'ADMIN' ||
+        user.role === 'MANAGER' ||
+        user.role === 'CASHIER')
+    );
+  }
+
+  adjustInventory(user: AuthUser | null): boolean {
+    return (
+      !!user?.isActive && (user.role === 'ADMIN' || user.role === 'MANAGER')
+    );
+  }
 }

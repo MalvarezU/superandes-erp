@@ -42,4 +42,34 @@ describe('AccessPolicy', () => {
     ).toBe(true);
     expect(policy.accessBranch(null, 1)).toBe(false);
   });
+
+  it('allows only administrators and buyers to manage suppliers', () => {
+    expect(policy.manageSuppliers(user({ role: 'ADMIN' }))).toBe(true);
+    expect(policy.manageSuppliers(user({ role: 'BUYER' }))).toBe(true);
+    expect(policy.manageSuppliers(user({ role: 'MANAGER' }))).toBe(false);
+    expect(policy.manageSuppliers(user({ role: 'CASHIER' }))).toBe(false);
+  });
+
+  it('allows every active role to read inventory', () => {
+    for (const role of ['ADMIN', 'MANAGER', 'CASHIER', 'BUYER'] as const) {
+      expect(policy.readInventory(user({ role }))).toBe(true);
+    }
+    expect(policy.readInventory(user({ role: 'ADMIN', isActive: false }))).toBe(
+      false,
+    );
+  });
+
+  it('allows branch roles and administrators to read movement history', () => {
+    expect(policy.readInventoryHistory(user({ role: 'ADMIN' }))).toBe(true);
+    expect(policy.readInventoryHistory(user({ role: 'MANAGER' }))).toBe(true);
+    expect(policy.readInventoryHistory(user({ role: 'CASHIER' }))).toBe(true);
+    expect(policy.readInventoryHistory(user({ role: 'BUYER' }))).toBe(false);
+  });
+
+  it('allows only administrators and managers to adjust inventory', () => {
+    expect(policy.adjustInventory(user({ role: 'ADMIN' }))).toBe(true);
+    expect(policy.adjustInventory(user({ role: 'MANAGER' }))).toBe(true);
+    expect(policy.adjustInventory(user({ role: 'CASHIER' }))).toBe(false);
+    expect(policy.adjustInventory(user({ role: 'BUYER' }))).toBe(false);
+  });
 });
