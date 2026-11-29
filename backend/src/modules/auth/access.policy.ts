@@ -88,4 +88,8 @@ export class AccessPolicy {
     return !!user?.isActive && (user.role === 'ADMIN' || user.role === 'MANAGER');
   }
 
+  readAuditLog(user: AuthUser | null): boolean {
+    return !!user?.isActive && user.role === 'ADMIN';
+  }
+
 }

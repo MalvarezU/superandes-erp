@@ -297,3 +297,69 @@ export interface ConsolidatedResult {
   };
   model: string;
 }
+
+export interface AuditLogEntry {
+  id: number;
+  userId: number;
+  action: string;
+  entityType: string;
+  entityId: number | null;
+  detail: unknown;
+  createdAt: string;
+  user: { id: number; name: string; email: string; role: string };
+}
+
+export interface AuditLogListResponse {
+  items: AuditLogEntry[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface QueryAuditLog {
+  page?: number;
+  pageSize?: number;
+  userId?: number;
+  action?: string;
+  entityType?: string;
+  from?: string;
+  to?: string;
+}
+
+export interface QueryAgentRuns {
+  limit?: number;
+}
+
+export interface AuditLogEntry {
+  id: number;
+  userId: number;
+  action: string;
+  entityType: string;
+  entityId: number | null;
+  detail: unknown;
+  createdAt: string;
+  user: { id: number; name: string; email: string; role: string };
+}
+
+export interface AuditLogListResponse {
+  items: AuditLogEntry[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface QueryAuditLog {
+  page?: number;
+  pageSize?: number;
+  userId?: number;
+  action?: string;
+  entityType?: string;
+  from?: string;
+  to?: string;
+}
+
+export interface QueryAgentRuns {
+  limit?: number;
+}

@@ -21,6 +21,7 @@ const NAV: NavItem[] = [
   { href: '/reportes', label: 'Reportes', roles: ['ADMIN', 'MANAGER'] },
   { href: '/chatbot', label: 'Chatbot', roles: ['ADMIN', 'MANAGER', 'CASHIER', 'BUYER'] },
   { href: '/agentes', label: 'Agentes', roles: ['ADMIN', 'MANAGER'] },
+  { href: '/bitacora', label: 'Bitácora', roles: ['ADMIN', 'MANAGER'] },
 ];
 
 export function Sidebar() {
