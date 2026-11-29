@@ -1,7 +1,7 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth/auth-context';
 import { ApiError } from '@/lib/api/errors';
 
@@ -14,6 +14,12 @@ export default function LoginForm() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setMounted(true), 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -34,7 +40,7 @@ export default function LoginForm() {
     }
   }
 
-  const busy = submitting || authLoading;
+  const busy = submitting || (mounted && authLoading);
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
