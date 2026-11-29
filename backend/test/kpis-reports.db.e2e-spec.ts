@@ -60,6 +60,28 @@ describeDatabase('KPI and reports acceptance (database e2e)', () => {
     expect(ventas.sinDatos).toBe(false);
   });
 
+  it('CP-17 returns the average ticket for the seeded sales', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/kpis')
+      .set('Authorization', authorization(tokens.ADMIN))
+      .expect(200);
+
+    const ticket = response.body.find((k: any) => k.key === 'averageTicket');
+    expect(ticket.value).toBeCloseTo(139100 / 6, 5);
+    expect(ticket.sinDatos).toBe(false);
+  });
+
+  it('CP-18 returns the gross margin for known seeded cost and price', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/kpis')
+      .set('Authorization', authorization(tokens.ADMIN))
+      .expect(200);
+
+    const margin = response.body.find((k: any) => k.key === 'grossMarginPercent');
+    expect(margin.value).toBeCloseTo(27.9654924515, 5);
+    expect(margin.sinDatos).toBe(false);
+  });
+
   it('CP-20 filters KPIs by branch', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/kpis?branchId=1')
