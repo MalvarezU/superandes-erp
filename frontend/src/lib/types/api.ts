@@ -170,3 +170,130 @@ export interface CartItem {
   unitPrice: number;
   quantity: number;
 }
+
+export interface Supplier {
+  id: number;
+  name: string;
+  contact: string;
+  leadTimeDays: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SupplierFormValues {
+  name: string;
+  contact: string;
+  leadTimeDays: number;
+}
+
+export type PurchaseOrderStatus = 'PENDING' | 'SENT' | 'RECEIVED' | 'CANCELLED';
+
+export interface PurchaseOrderItem {
+  id: number;
+  productId: number;
+  quantity: number;
+  unitCost: number;
+  product: { id: number; sku: string; name: string };
+}
+
+export interface PurchaseOrder {
+  id: number;
+  supplierId: number;
+  branchId: number;
+  status: PurchaseOrderStatus;
+  createdAt: string;
+  expectedDate: string;
+  receivedDate: string | null;
+  total: number;
+  isLate: boolean;
+  supplier: { id: number; name: string };
+  branch: { id: number; name: string };
+  items: PurchaseOrderItem[];
+}
+
+export interface PurchaseOrderListResponse {
+  items: PurchaseOrder[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface PurchaseOrderFilters {
+  branchId?: number;
+  supplierId?: number;
+  status?: PurchaseOrderStatus;
+  from?: string;
+  to?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface KpiResult {
+  name: string;
+  code: string;
+  id: string;
+  key: string;
+  label: string;
+  title: string;
+  value: number;
+  formula: string;
+  period: { from: string | null; to: string | null };
+  filters: Record<string, unknown>;
+  generatedAt: string;
+  sinDatos: boolean;
+}
+
+export interface KpiSeriesPoint {
+  period: string;
+  value: number;
+}
+
+export interface KpiSeriesResponse {
+  metric: string;
+  normalizedMetric: string;
+  granularity: string;
+  points: KpiSeriesPoint[];
+  data: KpiSeriesPoint[];
+  series: KpiSeriesPoint[];
+  items: KpiSeriesPoint[];
+  filters: Record<string, unknown>;
+  generatedAt: string;
+}
+
+export interface ChatResult {
+  response: string;
+  degraded: boolean;
+  toolsInvoked: string[];
+  status: 'COMPLETED' | 'FAILED' | 'INSUFFICIENT_DATA';
+  model: string | null;
+  totalTokens: number;
+  latencyMs: number;
+}
+
+export interface AgentRun {
+  id: number;
+  agentType: string;
+  userId: number;
+  parameters: Record<string, unknown> | null;
+  dataUsed: Record<string, unknown> | null;
+  output: Record<string, unknown> | null;
+  approved: boolean;
+  status: string;
+  promptVersion: string | null;
+  model: string | null;
+  createdAt: string;
+}
+
+export interface ConsolidatedResult {
+  runId: number | null;
+  degraded: boolean;
+  inventory: unknown;
+  commercial: unknown;
+  recommendation: {
+    status: 'PENDING' | 'NONE';
+    draft?: Record<string, unknown>;
+  };
+  model: string;
+}

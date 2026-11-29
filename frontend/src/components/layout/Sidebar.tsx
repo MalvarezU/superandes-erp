@@ -11,6 +11,7 @@ const NAV: NavItem[] = [
   { href: '/', label: 'Inicio', roles: null },
   { href: '/catalogo', label: 'Catálogo', roles: null },
   { href: '/inventario', label: 'Inventario', roles: null },
+  { href: '/dashboard', label: 'Dashboard', roles: ['ADMIN', 'MANAGER'] },
   { href: '/ventas', label: 'Ventas', roles: ['ADMIN', 'MANAGER', 'CASHIER'] },
   { href: '/compras', label: 'Compras', roles: ['ADMIN', 'MANAGER', 'BUYER'] },
   { href: '/proveedores', label: 'Proveedores', roles: ['ADMIN', 'BUYER'] },

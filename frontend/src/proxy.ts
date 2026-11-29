@@ -10,6 +10,7 @@ const ROUTE_ROLES: Record<string, string[]> = {
   '/proveedores': ['ADMIN', 'BUYER'],
   '/ventas': ['ADMIN', 'MANAGER', 'CASHIER'],
   '/compras': ['ADMIN', 'MANAGER', 'BUYER'],
+  '/dashboard': ['ADMIN', 'MANAGER'],
   '/reportes': ['ADMIN', 'MANAGER'],
   '/chatbot': ['ADMIN', 'MANAGER', 'CASHIER', 'BUYER'],
   '/agentes': ['ADMIN', 'MANAGER'],
