@@ -1,7 +1,7 @@
 import { PasswordHasher } from '@nestjs/authentication';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { config } from 'dotenv';
-import { PrismaClient } from '../src/generated/prisma/client';
+import { Prisma, PrismaClient } from '../src/generated/prisma/client';
 
 config({ path: ['.env', '../.env'] });
 
@@ -279,29 +279,254 @@ async function seed(): Promise<void> {
     });
   }
 
-  const [branchCount, categoryCount, userCount, productCount, inventoryCount] =
-    await Promise.all([
-      prisma.branch.count(),
-      prisma.category.count(),
-      prisma.user.count(),
-      prisma.product.count(),
-      prisma.inventory.count(),
-    ]);
+  const saleData = [
+    {
+      id: 1,
+      branchId: 1,
+      customerId: 1,
+      userId: 4,
+      occurredAt: new Date('2026-01-05T14:30:00.000Z'),
+      items: [
+        { id: 1, productIndex: 0, quantity: 2 },
+        { id: 2, productIndex: 4, quantity: 3 },
+      ],
+    },
+    {
+      id: 2,
+      branchId: 1,
+      customerId: null,
+      userId: 4,
+      occurredAt: new Date('2026-01-09T18:15:00.000Z'),
+      items: [{ id: 3, productIndex: 6, quantity: 4 }],
+    },
+    {
+      id: 3,
+      branchId: 2,
+      customerId: 2,
+      userId: 2,
+      occurredAt: new Date('2026-02-03T16:45:00.000Z'),
+      items: [
+        { id: 4, productIndex: 1, quantity: 1 },
+        { id: 5, productIndex: 8, quantity: 6 },
+      ],
+    },
+    {
+      id: 4,
+      branchId: 3,
+      customerId: 3,
+      userId: 1,
+      occurredAt: new Date('2026-02-14T12:00:00.000Z'),
+      items: [{ id: 6, productIndex: 12, quantity: 2 }],
+    },
+    {
+      id: 5,
+      branchId: 4,
+      customerId: null,
+      userId: 1,
+      occurredAt: new Date('2026-03-02T20:10:00.000Z'),
+      items: [
+        { id: 7, productIndex: 2, quantity: 2 },
+        { id: 8, productIndex: 10, quantity: 3 },
+      ],
+    },
+    {
+      id: 6,
+      branchId: 1,
+      customerId: 1,
+      userId: 4,
+      occurredAt: new Date('2026-03-28T15:20:00.000Z'),
+      items: [{ id: 9, productIndex: 0, quantity: 5 }],
+    },
+  ];
+
+  for (const sale of saleData) {
+    const items = sale.items.map((item) => {
+      const [, salePrice, cost] = productData[item.productIndex];
+      return {
+        id: item.id,
+        productId: products[item.productIndex].id,
+        quantity: item.quantity,
+        unitPrice: salePrice,
+        unitCost: cost,
+      };
+    });
+    const total = items.reduce(
+      (sum, item) =>
+        sum.plus(new Prisma.Decimal(item.unitPrice).mul(item.quantity)),
+      new Prisma.Decimal(0),
+    );
+    await prisma.$transaction(async (tx) => {
+      const data = {
+        branchId: sale.branchId,
+        customerId: sale.customerId,
+        userId: sale.userId,
+        occurredAt: sale.occurredAt,
+        total,
+      };
+      await tx.sale.upsert({
+        where: { id: sale.id },
+        update: data,
+        create: { id: sale.id, ...data },
+      });
+      for (const item of items) {
+        const itemData = {
+          saleId: sale.id,
+          productId: item.productId,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          unitCost: item.unitCost,
+        };
+        await tx.saleItem.upsert({
+          where: { id: item.id },
+          update: itemData,
+          create: { id: item.id, ...itemData },
+        });
+      }
+      await tx.saleItem.deleteMany({
+        where: {
+          saleId: sale.id,
+          id: { notIn: items.map((item) => item.id) },
+        },
+      });
+    });
+  }
+
+  const purchaseOrderData = [
+    {
+      id: 1,
+      supplierId: 1,
+      branchId: 1,
+      status: 'RECEIVED' as const,
+      createdAt: new Date('2026-01-04T09:00:00.000Z'),
+      expectedDate: new Date('2026-01-07T09:00:00.000Z'),
+      receivedDate: new Date('2026-01-07T08:30:00.000Z'),
+      items: [{ id: 1, productIndex: 0, quantity: 12, unitCost: 3000 }],
+    },
+    {
+      id: 2,
+      supplierId: 2,
+      branchId: 2,
+      status: 'RECEIVED' as const,
+      createdAt: new Date('2026-01-08T10:00:00.000Z'),
+      expectedDate: new Date('2026-01-10T10:00:00.000Z'),
+      receivedDate: new Date('2026-01-12T10:00:00.000Z'),
+      items: [{ id: 2, productIndex: 2, quantity: 8, unitCost: 12000 }],
+    },
+    {
+      id: 3,
+      supplierId: 3,
+      branchId: 1,
+      status: 'PENDING' as const,
+      createdAt: new Date('2026-03-10T09:00:00.000Z'),
+      expectedDate: new Date('2026-04-10T09:00:00.000Z'),
+      receivedDate: null,
+      items: [{ id: 3, productIndex: 4, quantity: 10, unitCost: 2000 }],
+    },
+    {
+      id: 4,
+      supplierId: 4,
+      branchId: 2,
+      status: 'SENT' as const,
+      createdAt: new Date('2026-03-11T11:00:00.000Z'),
+      expectedDate: new Date('2026-04-12T11:00:00.000Z'),
+      receivedDate: null,
+      items: [{ id: 4, productIndex: 6, quantity: 15, unitCost: 4200 }],
+    },
+    {
+      id: 5,
+      supplierId: 5,
+      branchId: 3,
+      status: 'CANCELLED' as const,
+      createdAt: new Date('2026-03-12T12:00:00.000Z'),
+      expectedDate: new Date('2026-04-13T12:00:00.000Z'),
+      receivedDate: null,
+      items: [{ id: 5, productIndex: 8, quantity: 20, unitCost: 1050 }],
+    },
+  ];
+
+  for (const order of purchaseOrderData) {
+    const items = order.items.map((item) => ({
+      id: item.id,
+      productId: products[item.productIndex].id,
+      quantity: item.quantity,
+      unitCost: item.unitCost,
+    }));
+    const total = items.reduce(
+      (sum, item) =>
+        sum.plus(new Prisma.Decimal(item.unitCost).mul(item.quantity)),
+      new Prisma.Decimal(0),
+    );
+    await prisma.$transaction(async (tx) => {
+      const data = {
+        supplierId: order.supplierId,
+        branchId: order.branchId,
+        status: order.status,
+        createdAt: order.createdAt,
+        expectedDate: order.expectedDate,
+        receivedDate: order.receivedDate,
+        total,
+      };
+      await tx.purchaseOrder.upsert({
+        where: { id: order.id },
+        update: data,
+        create: { id: order.id, ...data },
+      });
+      for (const item of items) {
+        const itemData = {
+          purchaseOrderId: order.id,
+          productId: item.productId,
+          quantity: item.quantity,
+          unitCost: item.unitCost,
+        };
+        await tx.purchaseOrderItem.upsert({
+          where: { id: item.id },
+          update: itemData,
+          create: { id: item.id, ...itemData },
+        });
+      }
+      await tx.purchaseOrderItem.deleteMany({
+        where: {
+          purchaseOrderId: order.id,
+          id: { notIn: items.map((item) => item.id) },
+        },
+      });
+    });
+  }
+
+  const [
+    branchCount,
+    categoryCount,
+    userCount,
+    productCount,
+    inventoryCount,
+    saleCount,
+    purchaseOrderCount,
+  ] = await Promise.all([
+    prisma.branch.count(),
+    prisma.category.count(),
+    prisma.user.count(),
+    prisma.product.count(),
+    prisma.inventory.count(),
+    prisma.sale.count(),
+    prisma.purchaseOrder.count(),
+  ]);
 
   if (
     branchCount < 4 ||
     categoryCount < 8 ||
     userCount < 5 ||
     productCount < 16 ||
-    inventoryCount < 64
+    inventoryCount < 64 ||
+    saleCount < 6 ||
+    purchaseOrderCount < 5
   ) {
     throw new Error(
-      'Seed validation failed: required master data or inventory is missing',
+      'Seed validation failed: required master data, inventory or history is missing',
     );
   }
 
   console.log(
-    `Seed ready: ${branchCount} branches, ${categoryCount} categories, ${userCount} users, ${productCount} products, ${inventoryCount} inventory rows.`,
+    `Seed ready: ${branchCount} branches, ${categoryCount} categories, ${userCount} users, ${productCount} products, ${inventoryCount} inventory rows, ${saleCount} sales, ${purchaseOrderCount} purchase orders.`,
   );
 }
 

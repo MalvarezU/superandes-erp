@@ -2,7 +2,7 @@
 
 NestJS 12 CommonJS API with Prisma 7, MariaDB, first-party authentication and authorization, Jest and Supertest.
 
-This MVP implements configuration, health checks, JWT sign-in, role and branch-scope policies, administration for users, categories and branches, and the products, suppliers and inventory modules. Sales, purchasing, KPI and AI endpoints are intentionally not implemented yet.
+This MVP implements configuration, health checks, JWT sign-in, role and branch-scope policies, administration for users, categories and branches, products, suppliers, inventory, transactional sales and purchase orders. KPI and AI endpoints are intentionally not implemented yet.
 
 ## Requirements
 
@@ -39,13 +39,13 @@ Useful URLs:
 
 The seed creates five active users. Every demo account uses `Demo2026!`:
 
-| Email | Role | Branch scope |
-| --- | --- | --- |
-| `admin@superandes.test` | `ADMIN` | All branches |
-| `manager.poblado@superandes.test` | `MANAGER` | Poblado |
-| `manager.laureles@superandes.test` | `MANAGER` | Laureles |
-| `cashier@superandes.test` | `CASHIER` | Poblado |
-| `buyer@superandes.test` | `BUYER` | All branches |
+| Email                              | Role      | Branch scope |
+| ---------------------------------- | --------- | ------------ |
+| `admin@superandes.test`            | `ADMIN`   | All branches |
+| `manager.poblado@superandes.test`  | `MANAGER` | Poblado      |
+| `manager.laureles@superandes.test` | `MANAGER` | Laureles     |
+| `cashier@superandes.test`          | `CASHIER` | Poblado      |
+| `buyer@superandes.test`            | `BUYER`   | All branches |
 
 These credentials are for the local fictional demo only. The seed refuses to run with `NODE_ENV=production` unless `ALLOW_PRODUCTION_SEED=true` is explicitly set.
 
@@ -62,7 +62,10 @@ These credentials are for the local fictional demo only. The seed refuses to run
 - `GET/POST /api/v1/suppliers` and `GET/PUT/DELETE /api/v1/suppliers/:id` are available to `ADMIN` and `BUYER`. Lead time must be greater than zero. A supplier with any historical purchase order cannot be deactivated.
 - `GET /api/v1/inventory` accepts `branchId`, `categoryId`, `status` (`normal`, `bajo`, `agotado`), `page` and `pageSize`. `GET /api/v1/inventory/critical` returns stock-out and low-stock rows. `GET /api/v1/inventory/movements` returns paginated movement history.
 - `POST /api/v1/inventory/adjustments` accepts `{ productId, branchId, delta, reason }` and returns HTTP 201 with the updated stock row and movement. The reason must contain 10–180 characters. Stock, movement and audit log are written in one transaction.
-- New product, supplier and inventory schemas return HTTP 422 for invalid business data. The existing class-validator endpoints keep their HTTP 400 validation contract.
+- `GET /api/v1/sales` accepts `branchId`, `customerId`, `userId`, `from`, `to`, `page` and `pageSize`. `GET /api/v1/sales/:id` returns one sale. `POST /api/v1/sales` accepts `{ branchId, customerId?, occurredAt?, items: [{ productId, quantity }] }` and returns HTTP 201. `ADMIN`, `MANAGER` and `CASHIER` can manage sales; managers and cashiers are restricted to their assigned branch.
+- `GET /api/v1/purchase-orders` accepts `branchId`, `supplierId`, `status`, `from`, `to`, `page` and `pageSize`. `GET /api/v1/purchase-orders/:id` returns one order. `POST /api/v1/purchase-orders` accepts `{ supplierId, branchId, expectedDate, items: [{ productId, quantity, unitCost }] }`. `PATCH /api/v1/purchase-orders/:id/status` sends or cancels an order, and `POST /api/v1/purchase-orders/:id/receive` receives a sent order once. `ADMIN`, `MANAGER` and `BUYER` can manage purchases; managers are restricted to their assigned branch.
+- Sale and purchase totals are always calculated on the server. A sale stores frozen unit price and unit cost, conditionally decrements stock, and writes its movement and audit log in one transaction. Receiving a purchase order conditionally changes `SENT` to `RECEIVED`, increments stock, and writes `PURCHASE` movements and audit data in one transaction. The response exposes `isLate` when `receivedDate > expectedDate`.
+- New product, supplier, inventory, sales and purchase schemas return HTTP 422 for invalid business data. The existing class-validator endpoints keep their HTTP 400 validation contract.
 
 All errors use:
 
@@ -98,7 +101,7 @@ npm run prisma:studio
 
 `npm run prisma:reset` is destructive and drops the configured database. Use it only with an explicit backup and approval.
 
-The initial migration creates all 15 PRD tables, enums, relations and indexes. A later migration adds non-negative price, cost, minimum-stock and inventory checks, the `salePrice >= cost` check, and a positive supplier lead-time check. The deterministic seed creates 4 branches, 8 categories, 5 users, 8 suppliers, 16 products, 64 inventory rows and 4 fictional customers. Inventory includes normal, low and stocked-out examples. The seed is idempotent and never deletes existing rows. Seven analytical seed scenarios are marked as `TODO(seed-scenario-1)` through `TODO(seed-scenario-7)` in `prisma/seed.ts`.
+The initial migration creates all 15 PRD tables, enums, relations and indexes. A later migration adds non-negative price, cost, minimum-stock and inventory checks, the `salePrice >= cost` check, and a positive supplier lead-time check. The deterministic seed creates 4 branches, 8 categories, 5 users, 8 suppliers, 16 products, 64 inventory rows, 4 fictional customers, 6 historical sales and 5 purchase orders. The purchase history includes one on-time receipt, one late receipt, one pending order, one sent order and one cancelled order. Inventory includes normal, low and stocked-out examples. The seed is idempotent and never deletes existing rows. Seven analytical seed scenarios are marked as `TODO(seed-scenario-1)` through `TODO(seed-scenario-7)` in `prisma/seed.ts`.
 
 ## Tests
 
@@ -109,7 +112,15 @@ npm run build
 npm run lint
 ```
 
-Unit and E2E tests replace `PrismaService` with an in-memory double, so they do not require a running database. E2E tests exercise the real Nest application, global guards, validation pipe, exception filter, CORS and Swagger setup. Catalog and inventory coverage includes CP-01, CP-02, CP-03, CP-08 and CP-13, branch isolation, role permissions, atomic adjustments and audit rollback.
+Most unit and E2E tests replace `PrismaService` with an in-memory double, so they do not require a running database. E2E tests exercise the real Nest application, global guards, validation pipe, exception filter, CORS and Swagger setup. Catalog and inventory coverage includes CP-01, CP-02, CP-03, CP-08 and CP-13, branch isolation, role permissions, atomic adjustments and audit rollback.
+
+The sales and purchasing acceptance suite uses a real MariaDB database and is enabled explicitly after applying migrations and running the seed:
+
+```bash
+RUN_DB_E2E=true npm run test:e2e
+```
+
+It covers CP-04, CP-05, CP-06, CP-07, CP-29, CP-09, CP-10, CP-11 and CP-12, including concurrent sales over the last unit and transactional purchase receipt.
 
 ## Troubleshooting
 

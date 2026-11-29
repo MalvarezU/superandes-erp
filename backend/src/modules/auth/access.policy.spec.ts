@@ -72,4 +72,22 @@ describe('AccessPolicy', () => {
     expect(policy.adjustInventory(user({ role: 'CASHIER' }))).toBe(false);
     expect(policy.adjustInventory(user({ role: 'BUYER' }))).toBe(false);
   });
+
+  it('allows administrators, managers and cashiers to manage sales', () => {
+    expect(policy.manageSales(user({ role: 'ADMIN' }))).toBe(true);
+    expect(policy.manageSales(user({ role: 'MANAGER' }))).toBe(true);
+    expect(policy.manageSales(user({ role: 'CASHIER' }))).toBe(true);
+    expect(policy.manageSales(user({ role: 'BUYER' }))).toBe(false);
+    expect(policy.manageSales(user({ role: 'CASHIER', isActive: false }))).toBe(
+      false,
+    );
+  });
+
+  it('allows administrators, managers and buyers to manage purchases', () => {
+    expect(policy.managePurchases(user({ role: 'ADMIN' }))).toBe(true);
+    expect(policy.managePurchases(user({ role: 'MANAGER' }))).toBe(true);
+    expect(policy.managePurchases(user({ role: 'BUYER' }))).toBe(true);
+    expect(policy.managePurchases(user({ role: 'CASHIER' }))).toBe(false);
+    expect(policy.managePurchases(null)).toBe(false);
+  });
 });

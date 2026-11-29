@@ -10,6 +10,8 @@ import { CategoriesModule } from './modules/categories/categories.module';
 import { ProductsModule } from './modules/products/products.module';
 import { SuppliersModule } from './modules/suppliers/suppliers.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
+import { SalesModule } from './modules/sales/sales.module';
+import { PurchaseOrdersModule } from './modules/purchase-orders/purchase-orders.module';
 
 @Module({
   imports: [
@@ -35,6 +37,8 @@ import { InventoryModule } from './modules/inventory/inventory.module';
     ProductsModule,
     SuppliersModule,
     InventoryModule,
+    SalesModule,
+    PurchaseOrdersModule,
     HealthModule,
   ],
 })

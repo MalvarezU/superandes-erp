@@ -37,6 +37,15 @@ describe('HTTP configuration (e2e)', () => {
       .get('/api-json')
       .expect(200);
     expect(response.body.paths).toHaveProperty('/api/v1/auth/login');
+    expect(response.body.paths).toHaveProperty('/api/v1/sales');
+    expect(response.body.paths).toHaveProperty('/api/v1/sales/{id}');
+    expect(response.body.paths).toHaveProperty('/api/v1/purchase-orders');
+    expect(response.body.paths).toHaveProperty(
+      '/api/v1/purchase-orders/{id}/status',
+    );
+    expect(response.body.paths).toHaveProperty(
+      '/api/v1/purchase-orders/{id}/receive',
+    );
     expect(response.body.paths).toHaveProperty('/api');
   });
 
