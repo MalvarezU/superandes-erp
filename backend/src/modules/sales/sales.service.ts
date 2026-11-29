@@ -224,14 +224,29 @@ export class SalesService {
         (left, right) => left.productId - right.productId,
       );
       for (const item of stockUpdates) {
-        const updated = await tx.inventory.updateMany({
-          where: {
-            productId: item.productId,
-            branchId,
-            quantity: { gte: item.quantity },
-          },
-          data: { quantity: { decrement: item.quantity } },
-        });
+        let updated: { count: number };
+        try {
+          updated = await tx.inventory.updateMany({
+            where: {
+              productId: item.productId,
+              branchId,
+              quantity: { gte: item.quantity },
+            },
+            data: { quantity: { decrement: item.quantity } },
+          });
+        } catch (error) {
+          const code = (error as any)?.code ?? (error as any)?.cause?.code;
+          const message = String((error as any)?.message ?? '');
+          if (code === 1020 || code === '1020' || message.includes('Record has changed')) {
+            throw new ApiException(
+              HttpStatus.UNPROCESSABLE_ENTITY,
+              'STOCK_INSUFICIENTE',
+              'El stock cambió durante la operación. Intenta nuevamente',
+              'productId',
+            );
+          }
+          throw error;
+        }
         if (updated.count !== 1) {
           throw new ApiException(
             HttpStatus.UNPROCESSABLE_ENTITY,

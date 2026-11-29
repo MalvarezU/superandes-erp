@@ -67,6 +67,7 @@ model User {
   auditLogs          AuditLog[]
   agentRuns          AgentRun[]
   chatLogs           ChatLog[]
+  aiUsage            AiUsage[]
 
   @@index([role, isActive])
   @@map("users")
@@ -313,4 +314,22 @@ model ChatLog {
   @@index([userId, createdAt])
   @@index([status, createdAt])
   @@map("chat_logs")
+}
+
+model AiUsage {
+  id               Int      @id @default(autoincrement())
+  userId           Int?     @map("user_id")
+  feature          String   @db.VarChar(60)
+  model            String   @db.VarChar(120)
+  promptTokens     Int      @default(0) @map("prompt_tokens")
+  completionTokens Int      @default(0) @map("completion_tokens")
+  totalTokens      Int      @default(0) @map("total_tokens")
+  costUsd          Decimal? @map("cost_usd") @db.Decimal(12, 6)
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([feature, createdAt])
+  @@index([userId, createdAt])
+  @@map("ai_usage")
 }

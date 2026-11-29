@@ -71,4 +71,21 @@ export class AccessPolicy {
     return !!user?.isActive && (user.role === 'ADMIN' || user.role === 'MANAGER');
   }
 
+  runInventoryAgent(user: AuthUser | null): boolean {
+    return (
+      !!user?.isActive &&
+      (user.role === 'ADMIN' ||
+        user.role === 'MANAGER' ||
+        user.role === 'BUYER')
+    );
+  }
+
+  runCommercialAgent(user: AuthUser | null): boolean {
+    return !!user?.isActive && (user.role === 'ADMIN' || user.role === 'MANAGER');
+  }
+
+  approveAgentRun(user: AuthUser | null): boolean {
+    return !!user?.isActive && (user.role === 'ADMIN' || user.role === 'MANAGER');
+  }
+
 }

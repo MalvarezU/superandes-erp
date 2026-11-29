@@ -8,5 +8,6 @@ import { PurchaseOrdersService } from './purchase-orders.service';
   imports: [SharedModule],
   controllers: [PurchaseOrdersController],
   providers: [AccessPolicy, PurchaseOrdersService],
+  exports: [PurchaseOrdersService],
 })
 export class PurchaseOrdersModule {}

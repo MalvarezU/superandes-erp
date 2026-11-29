@@ -14,6 +14,7 @@ import { SalesModule } from './modules/sales/sales.module';
 import { PurchaseOrdersModule } from './modules/purchase-orders/purchase-orders.module';
 import { KpisModule } from './modules/kpis/kpis.module';
 import { ReportsModule } from './modules/reports/reports.module';
+import { AiModule } from './modules/ai/ai.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { ReportsModule } from './modules/reports/reports.module';
     PurchaseOrdersModule,
     KpisModule,
     ReportsModule,
+    AiModule,
     HealthModule,
   ],
 })

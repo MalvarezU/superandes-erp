@@ -103,6 +103,33 @@ npm run prisma:studio
 
 The initial migration creates all 15 PRD tables, enums, relations and indexes. A later migration adds non-negative price, cost, minimum-stock and inventory checks, the `salePrice >= cost` check, and a positive supplier lead-time check. The deterministic seed creates 4 branches, 8 categories, 5 users, 8 suppliers, 16 products, 64 inventory rows, 4 fictional customers, 6 historical sales and 5 purchase orders. The purchase history includes one on-time receipt, one late receipt, one pending order, one sent order and one cancelled order. Inventory includes normal, low and stocked-out examples. The seed is idempotent and never deletes existing rows. Seven analytical seed scenarios are marked as `TODO(seed-scenario-1)` through `TODO(seed-scenario-7)` in `prisma/seed.ts`.
 
+## AI module (MVP)
+
+The `ai` module exposes chat and agent endpoints. DeepSeek is used through an OpenAI-compatible client.
+
+Environment variables:
+
+- `LLM_PROVIDER` (default `deepseek`)
+- `LLM_BASE_URL` (default `https://api.deepseek.com`)
+- `LLM_API_KEY` (optional; when missing or `AI_ENABLED=false`, AI endpoints run in degraded mode)
+- `LLM_MODEL` (default `deepseek-chat`)
+- `AI_ENABLED` (default `true`)
+- `AI_DAILY_BUDGET_USD` (default `5`)
+
+Limits and costs (documented in code and PRD):
+
+- Chatbot calls to the LLM: max 2 per request.
+- Agent calls to the LLM: max 2 per execution.
+- Timeout per call: 15 s.
+- Max output: 600 tokens.
+- Concurrency: 2 requests.
+- Retries: 1 on transient errors.
+- Reference tokens per chat request: ~3650 (4000 budgeted); per agent: 8000 budgeted.
+- Chatbot: 20 requests/user/day; agents: 5 executions/user/day.
+- Cost formula: `(input_tokens / 1_000_000 * input_price) + (output_tokens / 1_000_000 * output_price)`.
+
+When `AI_ENABLED=false` or the key is invalid, the ERP keeps operating and AI endpoints return deterministic data with `degraded=true`. No production infrastructure, queues, microservices, ML or prediction are included.
+
 ## Tests
 
 ```bash
