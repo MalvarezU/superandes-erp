@@ -2,7 +2,7 @@
 
 NestJS 12 CommonJS API with Prisma 7, MariaDB, first-party authentication and authorization, Jest and Supertest.
 
-This MVP implements configuration, health checks, JWT sign-in, role and branch-scope policies, administration for users, categories and branches, products, suppliers, inventory, transactional sales and purchase orders. KPI and AI endpoints are intentionally not implemented yet.
+This MVP implements configuration, health checks, JWT sign-in, role and branch-scope policies, administration for users, categories and branches, products, suppliers, inventory, transactional sales and purchase orders. KPI and CSV report endpoints are implemented; AI endpoints are intentionally not implemented yet.
 
 ## Requirements
 

@@ -12,6 +12,8 @@ import { SuppliersModule } from './modules/suppliers/suppliers.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { SalesModule } from './modules/sales/sales.module';
 import { PurchaseOrdersModule } from './modules/purchase-orders/purchase-orders.module';
+import { KpisModule } from './modules/kpis/kpis.module';
+import { ReportsModule } from './modules/reports/reports.module';
 
 @Module({
   imports: [
@@ -39,6 +41,8 @@ import { PurchaseOrdersModule } from './modules/purchase-orders/purchase-orders.
     InventoryModule,
     SalesModule,
     PurchaseOrdersModule,
+    KpisModule,
+    ReportsModule,
     HealthModule,
   ],
 })

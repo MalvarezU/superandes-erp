@@ -53,4 +53,22 @@ export class AccessPolicy {
         user.role === 'BUYER')
     );
   }
+
+  readKpi(user: AuthUser | null): boolean {
+    return !!user?.isActive && (user.role === 'ADMIN' || user.role === 'MANAGER');
+  }
+
+  readCriticalInventoryReport(user: AuthUser | null): boolean {
+    return (
+      !!user?.isActive &&
+      (user.role === 'ADMIN' ||
+        user.role === 'MANAGER' ||
+        user.role === 'BUYER')
+    );
+  }
+
+  readSalesReport(user: AuthUser | null): boolean {
+    return !!user?.isActive && (user.role === 'ADMIN' || user.role === 'MANAGER');
+  }
+
 }
