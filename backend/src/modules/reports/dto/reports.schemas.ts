@@ -35,3 +35,7 @@ export type CriticalInventoryReportQuery = z.infer<
   typeof criticalInventoryReportQuerySchema
 >;
 export type SalesReportQuery = z.infer<typeof salesReportQuerySchema>;
+
+export const reportsOverviewQuerySchema = salesReportQuerySchema;
+
+export type ReportsOverviewQuery = z.infer<typeof reportsOverviewQuerySchema>;

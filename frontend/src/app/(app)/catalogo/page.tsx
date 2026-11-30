@@ -162,8 +162,10 @@ export default function CatalogoPage() {
 
       <form onSubmit={handleSearch} className="flex flex-wrap items-end gap-3 rounded-lg border border-stone-200 bg-white p-4">
         <div className="flex-1 min-w-[200px]">
-          <label className="block text-xs font-medium text-stone-600">Buscar</label>
+          <label htmlFor="catalog-search" className="block text-xs font-medium text-stone-600">Buscar</label>
           <input
+            id="catalog-search"
+            name="q"
             type="text"
             value={qInput}
             onChange={(e) => setQInput(e.target.value)}
@@ -172,8 +174,10 @@ export default function CatalogoPage() {
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-stone-600">Categoría</label>
+          <label htmlFor="catalog-category" className="block text-xs font-medium text-stone-600">Categoría</label>
           <select
+            id="catalog-category"
+            name="categoryId"
             value={categoryId ?? ''}
             onChange={(e) => {
               const v = e.target.value;
@@ -191,8 +195,10 @@ export default function CatalogoPage() {
           </select>
         </div>
         <div>
-          <label className="block text-xs font-medium text-stone-600">Estado</label>
+          <label htmlFor="catalog-status" className="block text-xs font-medium text-stone-600">Estado</label>
           <select
+            id="catalog-status"
+            name="active"
             value={active === undefined ? '' : String(active)}
             onChange={(e) => {
               const v = e.target.value;
@@ -237,7 +243,7 @@ export default function CatalogoPage() {
             <tbody className="divide-y divide-stone-200">
               {products.map((p) => (
                 <tr key={p.id} className="hover:bg-stone-50">
-                  <td className="px-4 py-3 font-mono text-xs text-stone-700">{p.sku}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-stone-700" title={p.sku}>{p.sku}</td>
                   <td className="px-4 py-3 text-stone-900">{p.name}</td>
                   <td className="px-4 py-3 text-stone-600">{p.category.name}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{p.salePrice.toLocaleString('es-CO')}</td>
@@ -252,7 +258,7 @@ export default function CatalogoPage() {
                         <button
                           type="button"
                           onClick={() => openEdit(p)}
-                          className="rounded-md border border-stone-300 px-2 py-1 text-xs text-stone-700 hover:bg-stone-100"
+                          className="rounded-md border border-stone-300 min-h-11 px-3 py-2 text-xs text-stone-700 hover:bg-stone-100"
                         >
                           Editar
                         </button>
@@ -260,7 +266,7 @@ export default function CatalogoPage() {
                           <button
                             type="button"
                             onClick={() => handleDeactivate(p)}
-                            className="rounded-md border border-red-300 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
+                            className="rounded-md border border-red-300 min-h-11 px-3 py-2 text-xs text-red-700 hover:bg-red-50"
                           >
                             Desactivar
                           </button>

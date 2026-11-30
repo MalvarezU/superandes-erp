@@ -49,6 +49,14 @@ describe('HTTP configuration (e2e)', () => {
     expect(response.body.paths).toHaveProperty('/api');
   });
 
+  it('documents the audit-log route in OpenAPI', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api-json')
+      .expect(200);
+    expect(response.body.paths).toHaveProperty('/api/v1/audit-log');
+    expect(response.body.paths['/api/v1/audit-log']).toHaveProperty('get');
+  });
+
   it('allows the configured frontend origin through CORS', async () => {
     await request(app.getHttpServer())
       .options('/api/v1/auth/login')

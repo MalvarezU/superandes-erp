@@ -54,7 +54,9 @@ These credentials are for the local fictional demo only. The seed refuses to run
 - `POST /api/v1/auth/login` returns HTTP 200 and `{ accessToken, tokenType, expiresIn, user }`.
 - `GET /api/v1/auth/me` returns the current user loaded from the database.
 - `GET /api/v1/categories` is available to any authenticated user; mutations require `ADMIN`.
-- `GET/POST /api/v1/branches` and `GET/POST /api/v1/users` require `ADMIN`.
+- `GET /api/v1/branches` returns active branches to any authenticated user. Create, update and deactivate operations require `ADMIN`.
+- `GET /api/v1/users` requires `ADMIN`, accepts `page` (default `1`), `pageSize` (default `20`, maximum `100`), `q` (case-insensitive name/email search), `role`, `branchId` and `isActive`, and returns `{ items, total, page, pageSize, totalPages }`. Active and inactive users are included by default and sorted by `id` descending. Responses never include `passwordHash`.
+- `POST /api/v1/users` requires `ADMIN`.
 - `PUT /api/v1/{users|categories|branches}/:id` updates a record.
 - `DELETE /api/v1/{users|categories|branches}/:id` deactivates the record and returns HTTP 200. It never performs a physical delete.
 - `GET /api/v1/products` accepts `q`, `categoryId`, `active`, `page` and `pageSize`, and returns `{ items, total, page, pageSize, totalPages }`. Any authenticated user can read products; only `ADMIN` can create, update or deactivate them.
@@ -65,7 +67,7 @@ These credentials are for the local fictional demo only. The seed refuses to run
 - `GET /api/v1/sales` accepts `branchId`, `customerId`, `userId`, `from`, `to`, `page` and `pageSize`. `GET /api/v1/sales/:id` returns one sale. `POST /api/v1/sales` accepts `{ branchId, customerId?, occurredAt?, items: [{ productId, quantity }] }` and returns HTTP 201. `ADMIN`, `MANAGER` and `CASHIER` can manage sales; managers and cashiers are restricted to their assigned branch.
 - `GET /api/v1/purchase-orders` accepts `branchId`, `supplierId`, `status`, `from`, `to`, `page` and `pageSize`. `GET /api/v1/purchase-orders/:id` returns one order. `POST /api/v1/purchase-orders` accepts `{ supplierId, branchId, expectedDate, items: [{ productId, quantity, unitCost }] }`. `PATCH /api/v1/purchase-orders/:id/status` sends or cancels an order, and `POST /api/v1/purchase-orders/:id/receive` receives a sent order once. `ADMIN`, `MANAGER` and `BUYER` can manage purchases; managers are restricted to their assigned branch.
 - Sale and purchase totals are always calculated on the server. A sale stores frozen unit price and unit cost, conditionally decrements stock, and writes its movement and audit log in one transaction. Receiving a purchase order conditionally changes `SENT` to `RECEIVED`, increments stock, and writes `PURCHASE` movements and audit data in one transaction. The response exposes `isLate` when `receivedDate > expectedDate`.
-- New product, supplier, inventory, sales and purchase schemas return HTTP 422 for invalid business data. The existing class-validator endpoints keep their HTTP 400 validation contract.
+- New product, supplier, inventory, sales and purchase schemas return HTTP 422 for invalid business data. The user-list query schema also returns HTTP 422 for invalid filters or pagination. The existing class-validator endpoints keep their HTTP 400 validation contract.
 
 All errors use:
 

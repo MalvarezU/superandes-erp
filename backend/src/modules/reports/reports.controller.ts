@@ -14,8 +14,10 @@ import type { AuthUser } from '../auth/auth.types';
 import { ReportsService } from './reports.service';
 import {
   criticalInventoryReportQuerySchema,
+  reportsOverviewQuerySchema,
   salesReportQuerySchema,
   type CriticalInventoryReportQuery,
+  type ReportsOverviewQuery,
   type SalesReportQuery,
 } from './dto/reports.schemas';
 
@@ -25,6 +27,17 @@ import {
 @Controller('reports')
 export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
+
+  @Get('overview')
+  @Can(AccessPolicy, 'readReportsOverview')
+  @ApiOperation({ summary: 'Get overview charts and reports' })
+  @ApiResponse({ status: 200, description: 'Overview report' })
+  overview(
+    @CurrentUser() actor: AuthUser,
+    @Query({ schema: reportsOverviewQuerySchema }) query: ReportsOverviewQuery,
+  ) {
+    return this.reports.overview(actor, query);
+  }
 
   @Get('critical-inventory.csv')
   @Can(AccessPolicy, 'readCriticalInventoryReport')

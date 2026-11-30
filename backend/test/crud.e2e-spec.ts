@@ -32,7 +32,56 @@ type CategoryRecord = {
   isActive: boolean;
 };
 
+type UserWhere = {
+  role?: Role;
+  branchId?: number;
+  isActive?: boolean;
+  OR?: Array<{
+    name?: { contains: string };
+    email?: { contains: string };
+  }>;
+};
+
+type UserSelect = Partial<Record<keyof UserRecord, boolean>>;
+
 const demoPassword = 'Demo2026!';
+
+function matchesUser(user: UserRecord, where: UserWhere): boolean {
+  if (where.role !== undefined && user.role !== where.role) return false;
+  if (where.branchId !== undefined && user.branchId !== where.branchId) {
+    return false;
+  }
+  if (where.isActive !== undefined && user.isActive !== where.isActive) {
+    return false;
+  }
+  if (!where.OR) return true;
+
+  return where.OR.some((condition) => {
+    if (condition.name?.contains !== undefined) {
+      return user.name
+        .toLowerCase()
+        .includes(condition.name.contains.toLowerCase());
+    }
+    if (condition.email?.contains !== undefined) {
+      return user.email
+        .toLowerCase()
+        .includes(condition.email.contains.toLowerCase());
+    }
+    return false;
+  });
+}
+
+function selectUserRecord(
+  user: UserRecord,
+  select?: UserSelect,
+): Partial<UserRecord> {
+  if (!select) return user;
+  return Object.fromEntries(
+    Object.entries(select)
+      .filter(([, include]) => include)
+      .map(([key]) => [key, user[key as keyof UserRecord]]),
+  ) as Partial<UserRecord>;
+}
 
 function uniqueViolation(target: string[]) {
   return Object.assign(new Error('Unique constraint failed'), {
@@ -77,10 +126,29 @@ describe('Administration CRUD and permissions (e2e)', () => {
         branchId: 1,
         isActive: true,
       },
+      {
+        id: 4,
+        name: 'Gerente Centro',
+        email: 'manager.centro@superandes.test',
+        passwordHash,
+        role: 'MANAGER' as const,
+        branchId: 2,
+        isActive: true,
+      },
+      {
+        id: 5,
+        name: 'Analista de Compras Inactivo',
+        email: 'buyer.inactivo@superandes.test',
+        passwordHash,
+        role: 'BUYER' as const,
+        branchId: null,
+        isActive: false,
+      },
     ],
     branches: [
       { id: 1, name: 'Poblado', city: 'Medellín', isActive: true },
       { id: 2, name: 'Laureles', city: 'Medellín', isActive: true },
+      { id: 3, name: 'Itagüí', city: 'Itagüí', isActive: false },
     ],
     categories: [
       { id: 1, name: 'Lácteos', isActive: true },
@@ -97,28 +165,57 @@ describe('Administration CRUD and permissions (e2e)', () => {
       $queryRaw: jest.fn().mockResolvedValue([{ '1': 1 }]),
       user: {
         findUnique: jest.fn(
-          async ({ where }: { where: { id?: number; email?: string } }) => {
-            return (
-              users.find(
-                (user) =>
-                  (where.id !== undefined && user.id === where.id) ||
-                  (where.email !== undefined && user.email === where.email),
-              ) ?? null
+          async ({
+            where,
+            select,
+          }: {
+            where: { id?: number; email?: string };
+            select?: UserSelect;
+          }) => {
+            const user = users.find(
+              (item) =>
+                (where.id !== undefined && item.id === where.id) ||
+                (where.email !== undefined && item.email === where.email),
             );
+            return user ? selectUserRecord(user, select) : null;
           },
         ),
-        create: jest.fn(async ({ data }: { data: Omit<UserRecord, 'id'> }) => {
-          if (users.some((user) => user.email === data.email)) {
-            throw uniqueViolation(['email']);
-          }
-          const user = {
-            id: Math.max(0, ...users.map((item) => item.id)) + 1,
-            isActive: true,
-            ...data,
-          };
-          users.push(user);
-          return user;
-        }),
+        findMany: jest.fn(
+          async ({
+            where = {},
+            select,
+            orderBy,
+            skip = 0,
+            take,
+          }: {
+            where?: UserWhere;
+            select?: UserSelect;
+            orderBy?: { id?: 'asc' | 'desc' };
+            skip?: number;
+            take?: number;
+          }) =>
+            users
+              .filter((user) => matchesUser(user, where))
+              .sort((left, right) =>
+                orderBy?.id === 'asc' ? left.id - right.id : right.id - left.id,
+              )
+              .slice(skip, take === undefined ? undefined : skip + take)
+              .map((user) => selectUserRecord(user, select)),
+        ),
+        create: jest.fn(
+          async ({ data }: { data: Omit<UserRecord, 'id' | 'isActive'> }) => {
+            if (users.some((user) => user.email === data.email)) {
+              throw uniqueViolation(['email']);
+            }
+            const user = {
+              id: Math.max(0, ...users.map((item) => item.id)) + 1,
+              isActive: true,
+              ...data,
+            };
+            users.push(user);
+            return user;
+          },
+        ),
         update: jest.fn(
           async ({
             where,
@@ -143,35 +240,41 @@ describe('Administration CRUD and permissions (e2e)', () => {
           },
         ),
         count: jest.fn(
-          async ({
-            where,
-          }: {
-            where: { role?: Role; isActive?: boolean; id?: { not: number } };
-          }) =>
+          async ({ where }: { where: UserWhere & { id?: { not: number } } }) =>
             users.filter(
               (user) =>
-                (where.role === undefined || user.role === where.role) &&
-                (where.isActive === undefined ||
-                  user.isActive === where.isActive) &&
+                matchesUser(user, where) &&
                 (where.id?.not === undefined || user.id !== where.id.not),
             ).length,
         ),
       },
       branch: {
-        findMany: jest.fn(async () =>
-          branches.filter((branch) => branch.isActive),
+        findMany: jest.fn(
+          async ({ where = {} }: { where?: { isActive?: boolean } } = {}) =>
+            branches
+              .filter(
+                (branch) =>
+                  where.isActive === undefined ||
+                  branch.isActive === where.isActive,
+              )
+              .sort(
+                (left, right) =>
+                  left.city.localeCompare(right.city) ||
+                  left.name.localeCompare(right.name),
+              ),
         ),
         findUnique: jest.fn(
           async ({ where }: { where: { id: number } }) =>
             branches.find((branch) => branch.id === where.id) ?? null,
         ),
         create: jest.fn(
-          async ({ data }: { data: Omit<BranchRecord, 'id'> }) => {
+          async ({ data }: { data: Omit<BranchRecord, 'id' | 'isActive'> }) => {
             if (branches.some((branch) => branch.name === data.name)) {
               throw uniqueViolation(['name']);
             }
             const branch = {
               id: Math.max(0, ...branches.map((item) => item.id)) + 1,
+              isActive: true,
               ...data,
             };
             branches.push(branch);
@@ -294,6 +397,114 @@ describe('Administration CRUD and permissions (e2e)', () => {
       });
   });
 
+  it('lets administrators list, filter and paginate users without password hashes', async () => {
+    const token = await login('admin@superandes.test');
+    const auth = { Authorization: `Bearer ${token}` };
+
+    const listed = await request(app.getHttpServer())
+      .get('/api/v1/users')
+      .set(auth)
+      .expect(200);
+
+    expect(listed.body).toMatchObject({
+      total: 5,
+      page: 1,
+      pageSize: 20,
+      totalPages: 1,
+    });
+    expect(listed.body.items.map((item: { id: number }) => item.id)).toEqual([
+      5, 4, 3, 2, 1,
+    ]);
+
+    const paginated = await request(app.getHttpServer())
+      .get('/api/v1/users')
+      .query({ page: 2, pageSize: 2 })
+      .set(auth)
+      .expect(200);
+    expect(paginated.body).toMatchObject({
+      total: 5,
+      page: 2,
+      pageSize: 2,
+      totalPages: 3,
+    });
+    expect(paginated.body.items.map((item: { id: number }) => item.id)).toEqual(
+      [3, 2],
+    );
+
+    const filtered = await request(app.getHttpServer())
+      .get('/api/v1/users')
+      .query({ q: 'GERENTE', role: 'MANAGER', isActive: 'true' })
+      .set(auth)
+      .expect(200);
+    expect(filtered.body.items.map((item: { id: number }) => item.id)).toEqual([
+      4, 2,
+    ]);
+
+    const byBranch = await request(app.getHttpServer())
+      .get('/api/v1/users')
+      .query({ branchId: 2, role: 'MANAGER' })
+      .set(auth)
+      .expect(200);
+    expect(byBranch.body.items.map((item: { id: number }) => item.id)).toEqual([
+      4,
+    ]);
+
+    const byEmail = await request(app.getHttpServer())
+      .get('/api/v1/users')
+      .query({ q: 'CASHIER@SUPERANDES.TEST' })
+      .set(auth)
+      .expect(200);
+    expect(byEmail.body.items.map((item: { id: number }) => item.id)).toEqual([
+      3,
+    ]);
+
+    const inactive = await request(app.getHttpServer())
+      .get('/api/v1/users')
+      .query({ isActive: 'false' })
+      .set(auth)
+      .expect(200);
+    expect(inactive.body.items.map((item: { id: number }) => item.id)).toEqual([
+      5,
+    ]);
+
+    for (const item of [
+      ...listed.body.items,
+      ...paginated.body.items,
+      ...filtered.body.items,
+      ...byBranch.body.items,
+      ...byEmail.body.items,
+      ...inactive.body.items,
+    ] as Array<Record<string, unknown>>) {
+      expect(item).not.toHaveProperty('passwordHash');
+    }
+  });
+
+  it('rejects invalid user list query parameters', async () => {
+    const token = await login('admin@superandes.test');
+    const auth = { Authorization: `Bearer ${token}` };
+    const invalidQueries = [
+      { query: { page: 0 }, field: 'page' },
+      { query: { pageSize: 101 }, field: 'pageSize' },
+      { query: { branchId: 0 }, field: 'branchId' },
+      { query: { role: 'OWNER' }, field: 'role' },
+      { query: { isActive: 'yes' }, field: 'isActive' },
+    ];
+
+    for (const { query, field } of invalidQueries) {
+      await request(app.getHttpServer())
+        .get('/api/v1/users')
+        .query(query)
+        .set(auth)
+        .expect(422)
+        .expect(({ body }) => {
+          expect(body.error).toMatchObject({
+            codigo: 'VALIDACION_FALLIDA',
+            campo: field,
+          });
+        });
+    }
+  });
+
   it('allows an administrator to create, edit and deactivate a user', async () => {
     const token = await login('admin@superandes.test');
     const created = await request(app.getHttpServer())
@@ -356,6 +567,21 @@ describe('Administration CRUD and permissions (e2e)', () => {
       .expect(({ body }) => {
         expect(body.error.codigo).toBe('ACCESO_DENEGADO');
       });
+  });
+
+  it('prevents non-administrators from listing users', async () => {
+    const managerToken = await login('manager.poblado@superandes.test');
+    const cashierToken = await login('cashier@superandes.test');
+
+    for (const token of [managerToken, cashierToken]) {
+      await request(app.getHttpServer())
+        .get('/api/v1/users')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(403)
+        .expect(({ body }) => {
+          expect(body.error.codigo).toBe('ACCESO_DENEGADO');
+        });
+    }
   });
 
   it('lets authenticated users list active categories but only administrators mutate them', async () => {
@@ -430,6 +656,44 @@ describe('Administration CRUD and permissions (e2e)', () => {
         expect(body.error.codigo).toBe('CATEGORIA_DUPLICADA');
         expect(body.error.campo).toBe('name');
       });
+  });
+
+  it('lets authenticated non-administrators list active branches but not mutate them', async () => {
+    const token = await login('cashier@superandes.test');
+    const auth = { Authorization: `Bearer ${token}` };
+
+    const listed = await request(app.getHttpServer())
+      .get('/api/v1/branches')
+      .set(auth)
+      .expect(200);
+    expect(listed.body).toHaveLength(2);
+    expect(listed.body).toEqual(
+      expect.arrayContaining([
+        { id: 1, name: 'Poblado', city: 'Medellín', isActive: true },
+        { id: 2, name: 'Laureles', city: 'Medellín', isActive: true },
+      ]),
+    );
+
+    await request(app.getHttpServer())
+      .post('/api/v1/branches')
+      .set(auth)
+      .send({ name: 'Sede No Autorizada', city: 'Medellín' })
+      .expect(403);
+    await request(app.getHttpServer())
+      .put('/api/v1/branches/1')
+      .set(auth)
+      .send({ name: 'Poblado Actualizado', city: 'Medellín' })
+      .expect(403);
+    await request(app.getHttpServer())
+      .delete('/api/v1/branches/1')
+      .set(auth)
+      .expect(403);
+
+    const unchanged = await request(app.getHttpServer())
+      .get('/api/v1/branches')
+      .set(auth)
+      .expect(200);
+    expect(unchanged.body).toEqual(listed.body);
   });
 
   it('allows only administrators to manage branches and deactivates instead of deleting', async () => {

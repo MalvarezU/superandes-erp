@@ -7,6 +7,7 @@ const PUBLIC_PATHS = ['/login'];
 const ROUTE_ROLES: Record<string, string[]> = {
   '/usuarios': ['ADMIN'],
   '/sucursales': ['ADMIN'],
+  '/categorias': ['ADMIN'],
   '/proveedores': ['ADMIN', 'BUYER'],
   '/ventas': ['ADMIN', 'MANAGER', 'CASHIER'],
   '/compras': ['ADMIN', 'MANAGER', 'BUYER'],

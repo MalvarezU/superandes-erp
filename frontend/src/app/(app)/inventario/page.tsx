@@ -117,8 +117,10 @@ export default function InventarioPage() {
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border border-stone-200 bg-white p-4">
         <div>
-          <label className="block text-xs font-medium text-stone-600">Sucursal</label>
+          <label htmlFor="inventory-branch" className="block text-xs font-medium text-stone-600">Sucursal</label>
           <select
+            id="inventory-branch"
+            name="branchId"
             value={branchId ?? ''}
             onChange={(e) => {
               const v = e.target.value;
@@ -136,8 +138,10 @@ export default function InventarioPage() {
           </select>
         </div>
         <div>
-          <label className="block text-xs font-medium text-stone-600">Categoría</label>
+          <label htmlFor="inventory-category" className="block text-xs font-medium text-stone-600">Categoría</label>
           <select
+            id="inventory-category"
+            name="categoryId"
             value={categoryId ?? ''}
             onChange={(e) => {
               const v = e.target.value;
@@ -155,8 +159,10 @@ export default function InventarioPage() {
           </select>
         </div>
         <div>
-          <label className="block text-xs font-medium text-stone-600">Estado</label>
+          <label htmlFor="inventory-status" className="block text-xs font-medium text-stone-600">Estado</label>
           <select
+            id="inventory-status"
+            name="status"
             value={status ?? ''}
             onChange={(e) => {
               const v = e.target.value;
@@ -179,47 +185,74 @@ export default function InventarioPage() {
         <EmptyState title="Sin stock" description="No hay inventario con los filtros actuales." />
       )}
       {!loading && !error && items.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
-          <table className="min-w-full text-sm">
-            <thead className="bg-stone-50 text-left text-xs font-medium uppercase tracking-wide text-stone-500">
-              <tr>
-                <th className="px-4 py-3">Producto</th>
-                <th className="px-4 py-3">SKU</th>
-                <th className="px-4 py-3">Sucursal</th>
-                <th className="px-4 py-3 text-right">Cantidad</th>
-                <th className="px-4 py-3 text-right">Stock mín.</th>
-                <th className="px-4 py-3">Estado</th>
-                {canAdjust && <th className="px-4 py-3 text-right">Acción</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-200">
-              {items.map((it) => (
-                <tr key={it.id} className="hover:bg-stone-50">
-                  <td className="px-4 py-3 text-stone-900">{it.product.name}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-stone-700">{it.product.sku}</td>
-                  <td className="px-4 py-3 text-stone-600">{it.branch.name}</td>
-                  <td className="px-4 py-3 text-right tabular-nums font-medium">{it.quantity}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{it.minStock}</td>
-                  <td className="px-4 py-3">
-                    <Badge tone={it.status}>{STATUS_LABEL[it.status]}</Badge>
-                  </td>
-                  {canAdjust && (
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openAdjust(it)}
-                        className="rounded-md border border-stone-300 px-2 py-1 text-xs text-stone-700 hover:bg-stone-100"
-                      >
-                        Ajustar
-                      </button>
-                    </td>
-                  )}
+        <>
+          <div className="hidden overflow-x-auto rounded-lg border border-stone-200 bg-white md:block">
+            <table className="min-w-full text-sm">
+              <thead className="bg-stone-50 text-left text-xs font-medium uppercase tracking-wide text-stone-500">
+                <tr>
+                  <th className="px-4 py-3">Producto</th>
+                  <th className="px-4 py-3">SKU</th>
+                  <th className="px-4 py-3">Sucursal</th>
+                  <th className="px-4 py-3 text-right">Cantidad</th>
+                  <th className="px-4 py-3 text-right">Stock mín.</th>
+                  <th className="px-4 py-3">Estado</th>
+                  {canAdjust && <th className="px-4 py-3 text-right">Acción</th>}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-stone-200">
+                {items.map((it) => (
+                  <tr key={it.id} className="hover:bg-stone-50">
+                    <td className="px-4 py-3 text-stone-900">{it.product.name}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-stone-700" title={it.product.sku}>{it.product.sku}</td>
+                    <td className="px-4 py-3 text-stone-600">{it.branch.name}</td>
+                    <td className="px-4 py-3 text-right tabular-nums font-medium">{it.quantity}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{it.minStock}</td>
+                    <td className="px-4 py-3">
+                      <Badge tone={it.status}>{STATUS_LABEL[it.status]}</Badge>
+                    </td>
+                    {canAdjust && (
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => openAdjust(it)}
+                          className="rounded-md border border-stone-300 min-h-11 px-3 py-2 text-xs text-stone-700 hover:bg-stone-100 focus-visible:ring-2 focus-visible:ring-primary/30"
+                        >
+                          Ajustar
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="space-y-3 md:hidden">
+            {items.map((it) => (
+              <article key={it.id} className="rounded-lg border border-stone-200 bg-white p-4">
+                <p className="font-medium text-stone-900">{it.product.name}</p>
+                <p className="mt-1 font-mono text-xs text-stone-700">{it.product.sku}</p>
+                <p className="mt-1 text-sm text-stone-600">{it.branch.name}</p>
+                <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                  <div><dt className="text-stone-500">Cantidad</dt><dd className="font-medium text-stone-900">{it.quantity}</dd></div>
+                  <div><dt className="text-stone-500">Stock mín.</dt><dd className="font-medium text-stone-900">{it.minStock}</dd></div>
+                  <div><dt className="text-stone-500">Estado</dt><dd><Badge tone={it.status}>{STATUS_LABEL[it.status]}</Badge></dd></div>
+                </dl>
+                {canAdjust && (
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      onClick={() => openAdjust(it)}
+                      className="rounded-md border border-stone-300 min-h-11 px-3 py-2 text-xs text-stone-700 hover:bg-stone-100 focus-visible:ring-2 focus-visible:ring-primary/30"
+                    >
+                      Ajustar
+                    </button>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
           <Pagination page={page} totalPages={totalPages} onChange={setPage} />
-        </div>
+        </>
       )}
 
       <Modal open={adjustOpen} title="Ajuste de inventario" onClose={() => setAdjustOpen(false)}>

@@ -10,7 +10,11 @@ import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
+import { Icon } from '@/components/ui/Icon';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
+import { SectionCard } from '@/components/ui/SectionCard';
+import { JsonBlock } from '@/components/ui/JsonBlock';
 import { formatDate } from '@/lib/utils/format';
 
 type Tab = 'operations' | 'agents';
@@ -98,22 +102,20 @@ export default function BitacoraPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-stone-900">Bitácora</h1>
-        <p className="mt-1 text-sm text-stone-500">
-          Operaciones críticas y ejecuciones de agentes, con fecha, usuario y resultado.
-        </p>
-      </div>
+      <PageHeader
+        title="Bitácora"
+        description="Operaciones críticas y ejecuciones de agentes, con fecha, usuario y resultado."
+      />
 
-      <div className="flex gap-2 border-b border-stone-200">
+      <div className="flex gap-2 border-b border-slate-200">
         {canReadAudit && (
           <button
             type="button"
             onClick={() => setTab('operations')}
-            className={`border-b-2 px-3 py-2 text-sm font-medium ${
+            className={`inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-medium transition-colors ${
               tab === 'operations'
-                ? 'border-sky-700 text-sky-900'
-                : 'border-transparent text-stone-500 hover:text-stone-900'
+                ? 'border-primary text-primary-text'
+                : 'border-transparent text-text-muted hover:text-text'
             }`}
           >
             Operaciones
@@ -123,10 +125,10 @@ export default function BitacoraPage() {
           <button
             type="button"
             onClick={() => setTab('agents')}
-            className={`border-b-2 px-3 py-2 text-sm font-medium ${
+            className={`inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-medium transition-colors ${
               tab === 'agents'
-                ? 'border-sky-700 text-sky-900'
-                : 'border-transparent text-stone-500 hover:text-stone-900'
+                ? 'border-primary text-primary-text'
+                : 'border-transparent text-text-muted hover:text-text'
             }`}
           >
             Agentes
@@ -136,70 +138,37 @@ export default function BitacoraPage() {
 
       {tab === 'operations' && (
         <>
-          <div className="grid gap-3 rounded-lg border border-stone-200 bg-white p-4 md:grid-cols-5">
-            <label className="text-sm">
-              <span className="mb-1 block font-medium text-stone-700">Usuario ID</span>
-              <input
-                value={userIdFilter}
-                onChange={(e) => setUserIdFilter(e.target.value)}
-                className="w-full rounded-md border border-stone-300 px-3 py-2"
-              />
-            </label>
-            <label className="text-sm">
-              <span className="mb-1 block font-medium text-stone-700">Acción</span>
-              <input
-                value={actionFilter}
-                onChange={(e) => setActionFilter(e.target.value)}
-                className="w-full rounded-md border border-stone-300 px-3 py-2"
-              />
-            </label>
-            <label className="text-sm">
-              <span className="mb-1 block font-medium text-stone-700">Entidad</span>
-              <input
-                value={entityFilter}
-                onChange={(e) => setEntityFilter(e.target.value)}
-                className="w-full rounded-md border border-stone-300 px-3 py-2"
-              />
-            </label>
-            <label className="text-sm">
-              <span className="mb-1 block font-medium text-stone-700">Desde</span>
-              <input
-                type="date"
-                value={fromFilter}
-                onChange={(e) => setFromFilter(e.target.value)}
-                className="w-full rounded-md border border-stone-300 px-3 py-2"
-              />
-            </label>
-            <label className="text-sm">
-              <span className="mb-1 block font-medium text-stone-700">Hasta</span>
-              <input
-                type="date"
-                value={toFilter}
-                onChange={(e) => setToFilter(e.target.value)}
-                className="w-full rounded-md border border-stone-300 px-3 py-2"
-              />
-            </label>
-          </div>
-
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setAuditPage(1);
-                loadAudit();
-              }}
-              className="rounded-md bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800"
-            >
-              Aplicar filtros
-            </button>
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="rounded-md border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
-            >
-              Limpiar
-            </button>
-          </div>
+          <SectionCard title="Filtros de operaciones" description="Acota el historial por usuario, acción, entidad o fecha.">
+            <div className="grid gap-4 md:grid-cols-5">
+              <label className="text-sm">
+                <span className="mb-1.5 block font-medium text-text">Usuario ID</span>
+                <input value={userIdFilter} onChange={(e) => setUserIdFilter(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-text outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1.5 block font-medium text-text">Acción</span>
+                <input value={actionFilter} onChange={(e) => setActionFilter(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-text outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1.5 block font-medium text-text">Entidad</span>
+                <input value={entityFilter} onChange={(e) => setEntityFilter(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-text outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1.5 block font-medium text-text">Desde</span>
+                <input type="date" value={fromFilter} onChange={(e) => setFromFilter(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-text outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1.5 block font-medium text-text">Hasta</span>
+                <input type="date" value={toFilter} onChange={(e) => setToFilter(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-text outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
+              </label>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={() => { setAuditPage(1); void loadAudit(); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover">
+                <Icon name="filter" size={17} />
+                Aplicar filtros
+              </button>
+              <button type="button" onClick={clearFilters} className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">Limpiar</button>
+            </div>
+          </SectionCard>
 
           {auditLoading && (
             <div className="flex justify-center py-8">
@@ -207,7 +176,7 @@ export default function BitacoraPage() {
             </div>
           )}
 
-          {auditError && <ErrorState message={auditError} />}
+          {auditError && <ErrorState message={auditError} onRetry={() => void loadAudit()} />}
 
           {!auditLoading && !auditError && auditItems.length === 0 && (
             <EmptyState title="Sin operaciones" description="No hay registros para los filtros aplicados." />
@@ -215,9 +184,9 @@ export default function BitacoraPage() {
 
           {!auditLoading && !auditError && auditItems.length > 0 && (
             <>
-              <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
-                <table className="min-w-full divide-y divide-stone-200 text-sm">
-                  <thead className="bg-stone-50">
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-surface" tabIndex={0} role="region" aria-label="Tabla de operaciones de bitácora">
+                <table className="min-w-full divide-y divide-stone-200 text-xs">
+                  <thead className="bg-surface-muted text-left text-xs font-medium text-text-muted">
                     <tr>
                       <th className="px-3 py-2 text-left font-medium text-stone-700">Fecha</th>
                       <th className="px-3 py-2 text-left font-medium text-stone-700">Usuario</th>
@@ -232,12 +201,12 @@ export default function BitacoraPage() {
                         <td className="px-3 py-2 whitespace-nowrap text-stone-600">
                           {formatDate(item.createdAt)}
                         </td>
-                        <td className="px-3 py-2 text-stone-700">
+                        <td className="break-words px-3 py-2 text-stone-700 [overflow-wrap:anywhere]">
                           {item.user.name}
                           <span className="block text-xs text-stone-500">{item.user.role}</span>
                         </td>
-                        <td className="px-3 py-2 font-medium text-stone-900">{item.action}</td>
-                        <td className="px-3 py-2 text-stone-600">
+                        <td className="break-words px-3 py-2 font-medium text-stone-900 [overflow-wrap:anywhere]">{item.action}</td>
+                        <td className="break-words px-3 py-2 text-stone-600 [overflow-wrap:anywhere]">
                           {item.entityType}
                           {item.entityId !== null && <span className="block text-xs">#{item.entityId}</span>}
                         </td>
@@ -245,14 +214,12 @@ export default function BitacoraPage() {
                           <button
                             type="button"
                             onClick={() => setExpanded(expanded === item.id ? null : item.id)}
-                            className="text-sky-700 hover:underline"
+                            className="inline-flex min-h-9 items-center text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-primary/30"
                           >
                             {expanded === item.id ? 'Ocultar' : 'Ver detalle'}
                           </button>
                           {expanded === item.id && (
-                            <pre className="mt-2 max-w-xl overflow-auto rounded bg-stone-100 p-2 text-xs text-stone-700">
-                              {JSON.stringify(item.detail, null, 2)}
-                            </pre>
+                            <JsonBlock value={item.detail} />
                           )}
                         </td>
                       </tr>
@@ -275,16 +242,16 @@ export default function BitacoraPage() {
             </div>
           )}
 
-          {agentError && <ErrorState message={agentError} />}
+          {agentError && <ErrorState message={agentError} onRetry={() => void loadAgents()} />}
 
           {!agentLoading && !agentError && agentItems.length === 0 && (
             <EmptyState title="Sin ejecuciones" description="No hay ejecuciones de agentes registradas." />
           )}
 
           {!agentLoading && !agentError && agentItems.length > 0 && (
-            <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
-              <table className="min-w-full divide-y divide-stone-200 text-sm">
-                <thead className="bg-stone-50">
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-surface" tabIndex={0} role="region" aria-label="Tabla de ejecuciones de agentes">
+              <table className="min-w-full divide-y divide-stone-200 text-xs">
+                <thead className="bg-surface-muted text-left text-xs font-medium text-text-muted">
                   <tr>
                     <th className="px-3 py-2 text-left font-medium text-stone-700">Fecha</th>
                     <th className="px-3 py-2 text-left font-medium text-stone-700">Agente</th>
@@ -300,24 +267,22 @@ export default function BitacoraPage() {
                       <td className="px-3 py-2 whitespace-nowrap text-stone-600">
                         {formatDate(item.createdAt)}
                       </td>
-                      <td className="px-3 py-2 font-medium text-stone-900">{item.agentType}</td>
+                      <td className="break-words px-3 py-2 font-medium text-stone-900 [overflow-wrap:anywhere]">{item.agentType}</td>
                       <td className="px-3 py-2">
                         <Badge tone="active">{item.status}</Badge>
                       </td>
                       <td className="px-3 py-2 text-stone-600">{item.approved ? 'Sí' : 'No'}</td>
-                      <td className="px-3 py-2 text-stone-600">{item.model ?? '—'}</td>
+                      <td className="break-words px-3 py-2 text-stone-600 [overflow-wrap:anywhere]">{item.model ?? '—'}</td>
                       <td className="px-3 py-2">
                         <button
                           type="button"
                           onClick={() => setExpanded(expanded === item.id ? null : item.id)}
-                          className="text-sky-700 hover:underline"
+                          className="inline-flex min-h-9 items-center text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-primary/30"
                         >
                           {expanded === item.id ? 'Ocultar' : 'Ver detalle'}
                         </button>
                         {expanded === item.id && (
-                          <pre className="mt-2 max-w-xl overflow-auto rounded bg-stone-100 p-2 text-xs text-stone-700">
-                            {JSON.stringify(item.output ?? item.dataUsed, null, 2)}
-                          </pre>
+                          <JsonBlock value={item.output ?? item.dataUsed} />
                         )}
                       </td>
                     </tr>

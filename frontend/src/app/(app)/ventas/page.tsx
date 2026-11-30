@@ -162,8 +162,10 @@ export default function VentasPage() {
           <h2 className="text-base font-semibold text-stone-900">Nueva venta</h2>
 
           <div>
-            <label className="block text-sm font-medium text-stone-700">Sucursal</label>
+            <label htmlFor="sale-branch" className="block text-sm font-medium text-stone-700">Sucursal</label>
             <select
+              id="sale-branch"
+              name="branchId"
               value={branchId ?? ''}
               disabled={lockedBranch}
               onChange={(e) => setBranchId(Number(e.target.value))}
@@ -178,8 +180,10 @@ export default function VentasPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-stone-700">Buscar producto</label>
+            <label htmlFor="sale-product-search" className="block text-sm font-medium text-stone-700">Buscar producto</label>
             <input
+              id="sale-product-search"
+              name="productSearch"
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
@@ -201,7 +205,7 @@ export default function VentasPage() {
                     <button
                       type="button"
                       onClick={() => addToCart(p)}
-                      className="rounded-md bg-sky-700 px-2 py-1 text-xs font-medium text-white hover:bg-sky-800"
+                      className="rounded-md bg-sky-700 min-h-11 px-3 py-2 text-xs font-medium text-white hover:bg-sky-800"
                     >
                       Agregar
                     </button>
@@ -238,7 +242,7 @@ export default function VentasPage() {
                     <button
                       type="button"
                       onClick={() => removeItem(c.productId)}
-                      className="rounded-md px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+                      className="rounded-md min-h-11 px-3 py-2 text-xs text-red-600 hover:bg-red-50"
                     >
                       Quitar
                     </button>

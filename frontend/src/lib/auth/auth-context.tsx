@@ -10,6 +10,7 @@ interface AuthContextValue {
   token: string | null;
   loading: boolean;
   login: (email: string, password: string, redirectTo?: string) => Promise<void>;
+  updateCurrentUser: (user: AuthUser) => void;
   logout: () => void;
   hasRole: (roles: AuthUser['role'] | AuthUser['role'][]) => boolean;
 }
@@ -75,6 +76,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [router],
   );
 
+  const updateCurrentUser = useCallback(
+    (nextUser: AuthUser) => {
+      if (!user || user.id !== nextUser.id) return;
+      setUser({ ...user, ...nextUser });
+      setRoleCookie(nextUser.role);
+      router.refresh();
+    },
+    [router, user],
+  );
+
   const logout = useCallback(() => {
     clearToken();
     clearRoleCookie();
@@ -93,8 +104,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, token, loading, login, logout, hasRole }),
-    [user, token, loading, login, logout, hasRole],
+    () => ({ user, token, loading, login, updateCurrentUser, logout, hasRole }),
+    [user, token, loading, login, updateCurrentUser, logout, hasRole],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

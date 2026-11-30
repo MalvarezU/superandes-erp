@@ -1,15 +1,47 @@
 const tones: Record<string, string> = {
-  normal: 'bg-emerald-100 text-emerald-800',
-  bajo: 'bg-amber-100 text-amber-800',
-  agotado: 'bg-red-100 text-red-800',
-  active: 'bg-sky-100 text-sky-800',
-  inactive: 'bg-stone-200 text-stone-700',
+  primary: 'bg-primary-soft text-primary-text',
+  ai: 'bg-ai-soft text-ai-text',
+  success: 'bg-success-soft text-success-text',
+  warning: 'bg-warning-soft text-warning-text',
+  danger: 'bg-danger-soft text-danger-text',
+  neutral: 'bg-slate-100 text-slate-700',
+  info: 'bg-primary-soft text-primary-text',
+  normal: 'bg-success-soft text-success-text',
+  active: 'bg-success-soft text-success-text',
+  bajo: 'bg-warning-soft text-warning-text',
+  low: 'bg-warning-soft text-warning-text',
+  agotado: 'bg-danger-soft text-danger-text',
+  inactive: 'bg-slate-100 text-slate-700',
 };
 
-export function Badge({ tone, children }: { tone: string; children: React.ReactNode }) {
+interface BadgeProps {
+  tone: string;
+  children: React.ReactNode;
+  className?: string;
+  dot?: boolean;
+  title?: string;
+}
+
+export function Badge({ tone, children, className = '', dot = false, title }: BadgeProps) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${tones[tone] ?? 'bg-stone-100 text-stone-700'}`}>
-      {children}
+    <span
+      title={title}
+      className={`inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium leading-4 [overflow-wrap:anywhere] ${tones[tone] ?? tones.neutral} ${className}`}
+    >
+      {dot ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" /> : null}
+      <span className={`min-w-0 break-words [overflow-wrap:anywhere] ${tones[tone] ?? tones.neutral}`}>{children}</span>
     </span>
+  );
+}
+
+interface StatusBadgeProps extends BadgeProps {
+  dot?: boolean;
+}
+
+export function StatusBadge({ tone, children, dot = true, className = '', title }: StatusBadgeProps) {
+  return (
+    <Badge tone={tone} dot={dot} className={`gap-1.5 ${className}`} title={title}>
+      {children}
+    </Badge>
   );
 }

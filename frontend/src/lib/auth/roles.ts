@@ -11,6 +11,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 export const ROUTE_ROLES: Record<string, UserRole[]> = {
   '/usuarios': ['ADMIN'],
   '/sucursales': ['ADMIN'],
+  '/categorias': ['ADMIN'],
   '/proveedores': ['ADMIN', 'BUYER'],
   '/dashboard': ['ADMIN', 'MANAGER'],
   '/ventas': ['ADMIN', 'MANAGER', 'CASHIER'],

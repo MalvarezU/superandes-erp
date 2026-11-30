@@ -30,6 +30,7 @@ export class BranchesController {
   constructor(private readonly branches: BranchesService) {}
 
   @Get()
+  @Can.Anyone()
   @ApiOperation({ summary: 'List active branches' })
   @ApiResponse({ status: 200, description: 'Active branches' })
   list() {

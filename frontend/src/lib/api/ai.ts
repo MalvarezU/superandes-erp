@@ -30,5 +30,5 @@ export function approveAgentRun(id: number): Promise<{ runId: number; purchaseOr
 
 export function listAgentRuns(limit?: number): Promise<AgentRun[]> {
   const q = limit ? `?limit=${limit}` : '';
-  return apiFetch<AgentRun[]>(`/agents/runs${q}`);
+  return apiFetch<AgentRun[]>(`/runs${q}`);
 }

@@ -71,6 +71,10 @@ export class AccessPolicy {
     return !!user?.isActive && (user.role === 'ADMIN' || user.role === 'MANAGER');
   }
 
+  readReportsOverview(user: AuthUser | null): boolean {
+    return !!user?.isActive && (user.role === 'ADMIN' || user.role === 'MANAGER');
+  }
+
   runInventoryAgent(user: AuthUser | null): boolean {
     return (
       !!user?.isActive &&

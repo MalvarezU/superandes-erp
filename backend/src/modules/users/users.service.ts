@@ -5,6 +5,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { PasswordHasher } from '@nestjs/authentication';
+import type { Prisma } from '../../generated/prisma/client';
 import type { UserRole } from '../../generated/prisma/enums';
 import { ApiException } from '../../shared/api-exception';
 import {
@@ -14,6 +15,7 @@ import {
 import { PrismaService } from '../../shared/prisma.service';
 import type { AuthUser } from '../auth/auth.types';
 import type { CreateUserDto } from './dto/create-user.dto';
+import type { UserListQuery } from './dto/user-list.schemas';
 import type { UpdateUserDto } from './dto/update-user.dto';
 
 const safeUserSelect = {
@@ -39,6 +41,41 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly passwordHasher: PasswordHasher,
   ) {}
+
+  async list(query: UserListQuery) {
+    const where: Prisma.UserWhereInput = {
+      ...(query.q
+        ? {
+            OR: [
+              { name: { contains: query.q } },
+              { email: { contains: query.q } },
+            ],
+          }
+        : {}),
+      ...(query.role !== undefined ? { role: query.role } : {}),
+      ...(query.branchId !== undefined ? { branchId: query.branchId } : {}),
+      ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
+    };
+    const skip = (query.page - 1) * query.pageSize;
+    const [rows, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        select: safeUserSelect,
+        orderBy: { id: 'desc' },
+        skip,
+        take: query.pageSize,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+
+    return {
+      items: rows.map((row) => this.toResponse(row)),
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+      totalPages: Math.ceil(total / query.pageSize),
+    };
+  }
 
   async findAuthUserById(id: number): Promise<AuthUser | null> {
     const user = await this.prisma.user.findUnique({

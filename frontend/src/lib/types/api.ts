@@ -11,6 +11,37 @@ export interface AuthUser {
   isActive?: boolean;
 }
 
+export interface UserRecord extends AuthUser {
+  isActive: boolean;
+}
+
+export type UserListResponse = Paginated<UserRecord>;
+
+export interface UserFilters {
+  page?: number;
+  pageSize?: number;
+  q?: string;
+  role?: UserRole;
+  branchId?: number;
+  isActive?: boolean;
+}
+
+export interface CreateUserValues {
+  name: string;
+  email: string;
+  password: string;
+  role: UserRole;
+  branchId?: number;
+}
+
+export interface UpdateUserValues {
+  name: string;
+  email: string;
+  password?: string;
+  role: UserRole;
+  branchId: number | null;
+}
+
 export interface LoginResponse {
   accessToken: string;
   tokenType: 'Bearer';
@@ -49,10 +80,19 @@ export interface Branch {
   isActive: boolean;
 }
 
+export interface BranchFormValues {
+  name: string;
+  city: string;
+}
+
 export interface Category {
   id: number;
   name: string;
   isActive: boolean;
+}
+
+export interface CategoryFormValues {
+  name: string;
 }
 
 export interface Product {
@@ -362,4 +402,100 @@ export interface QueryAuditLog {
 
 export interface QueryAgentRuns {
   limit?: number;
+}
+
+export interface ReportsOverviewSalesByBranch {
+  branchId: number;
+  branchName: string;
+  total: number;
+  salesCount: number;
+}
+
+export interface ReportsOverviewSalesByCategory {
+  categoryId: number;
+  categoryName: string;
+  total: number;
+  quantity: number;
+}
+
+export interface ReportsOverviewInventoryStatus {
+  status: 'normal' | 'bajo' | 'agotado';
+  count: number;
+}
+
+export interface ReportsOverviewPurchaseOrderStatus {
+  status: string;
+  count: number;
+}
+
+export interface ReportsOverviewTopProduct {
+  productId: number;
+  sku: string;
+  name: string;
+  revenue: number;
+  quantity: number;
+}
+
+export interface ReportsOverviewCategoryPerformance {
+  categoryId: number;
+  categoryName: string;
+  revenue: number;
+  cost: number;
+  margin: number;
+  marginPercent: number;
+  quantity: number;
+}
+
+export interface ReportsOverviewBranchPerformance {
+  branchId: number;
+  branchName: string;
+  revenue: number;
+  cost: number;
+  margin: number;
+  marginPercent: number;
+  salesCount: number;
+  stockoutCount: number;
+}
+
+export type ReportsOverviewStockCoverageRisk = 'critical' | 'low' | 'healthy';
+
+export interface ReportsOverviewStockCoverage {
+  productId: number;
+  sku: string;
+  name: string;
+  branchId: number;
+  branchName: string;
+  quantity: number;
+  minStock: number;
+  averageDailySales: number;
+  daysOfCover: number | null;
+  risk: ReportsOverviewStockCoverageRisk;
+}
+
+export interface ReportsOverviewSalesByHour {
+  hour: number;
+  total: number;
+  salesCount: number;
+}
+
+export interface ReportsOverviewPurchasePerformance {
+  total: number;
+  received: number;
+  late: number;
+  onTimeRate: number;
+  averageLeadDays: number;
+}
+
+export interface ReportsOverview {
+  salesByBranch: ReportsOverviewSalesByBranch[];
+  salesByCategory: ReportsOverviewSalesByCategory[];
+  categoryPerformance: ReportsOverviewCategoryPerformance[];
+  branchPerformance: ReportsOverviewBranchPerformance[];
+  stockCoverage: ReportsOverviewStockCoverage[];
+  salesByHour: ReportsOverviewSalesByHour[];
+  purchasePerformance: ReportsOverviewPurchasePerformance;
+  inventoryStatus: ReportsOverviewInventoryStatus[];
+  purchaseOrdersByStatus: ReportsOverviewPurchaseOrderStatus[];
+  topProducts: ReportsOverviewTopProduct[];
+  criticalInventoryCount: number;
 }

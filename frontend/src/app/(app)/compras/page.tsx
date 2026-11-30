@@ -322,7 +322,7 @@ export default function ComprasPage() {
       )}
       {!loading && !error && orders.length > 0 && (
         <>
-          <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
+          <div className="hidden overflow-x-auto rounded-lg border border-stone-200 bg-white md:block">
             <table className="min-w-full text-sm">
               <thead className="bg-stone-50 text-left text-xs font-medium uppercase tracking-wide text-stone-500">
                 <tr>
@@ -356,7 +356,7 @@ export default function ComprasPage() {
                         <button
                           type="button"
                           onClick={() => setExpanded(expanded === o.id ? null : o.id)}
-                          className="rounded-md border border-stone-300 px-2 py-1 text-xs text-stone-700 hover:bg-stone-100"
+                          className="rounded-md border border-stone-300 min-h-11 px-3 py-2 text-xs text-stone-700 hover:bg-stone-100 focus-visible:ring-2 focus-visible:ring-primary/30"
                         >
                           {expanded === o.id ? 'Ocultar' : 'Detalle'}
                         </button>
@@ -364,7 +364,7 @@ export default function ComprasPage() {
                           <button
                             type="button"
                             onClick={() => handleStatusChange(o, 'SENT')}
-                            className="rounded-md border border-sky-300 px-2 py-1 text-xs text-sky-700 hover:bg-sky-50"
+                            className="rounded-md border border-sky-300 min-h-11 px-3 py-2 text-xs text-sky-700 hover:bg-sky-50 focus-visible:ring-2 focus-visible:ring-primary/30"
                           >
                             Enviar
                           </button>
@@ -373,7 +373,7 @@ export default function ComprasPage() {
                           <button
                             type="button"
                             onClick={() => handleReceive(o)}
-                            className="rounded-md border border-emerald-300 px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-50"
+                            className="rounded-md border border-emerald-300 min-h-11 px-3 py-2 text-xs text-emerald-700 hover:bg-emerald-50 focus-visible:ring-2 focus-visible:ring-primary/30"
                           >
                             Recibir
                           </button>
@@ -382,7 +382,7 @@ export default function ComprasPage() {
                           <button
                             type="button"
                             onClick={() => handleStatusChange(o, 'CANCELLED')}
-                            className="rounded-md border border-red-300 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
+                            className="rounded-md border border-red-300 min-h-11 px-3 py-2 text-xs text-red-700 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-primary/30"
                           >
                             Cancelar
                           </button>
@@ -427,6 +427,90 @@ export default function ComprasPage() {
                   ))}
               </tbody>
             </table>
+          </div>
+          <div className="space-y-3 md:hidden">
+            {orders.map((o) => (
+              <article key={o.id} className="rounded-lg border border-stone-200 bg-white p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-mono text-xs text-stone-700">#{o.id}</p>
+                  <Badge tone={o.status === 'RECEIVED' ? 'active' : o.status === 'CANCELLED' ? 'inactive' : 'low'}>
+                    {STATUS_LABEL[o.status]}
+                  </Badge>
+                </div>
+                <p className="mt-2 font-medium text-stone-900">{o.supplier.name}</p>
+                <p className="text-sm text-stone-600">{o.branch.name}</p>
+                <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                  <div><dt className="text-stone-500">Fecha esperada</dt><dd className="text-stone-700">{new Date(o.expectedDate).toLocaleDateString('es-CO')}{o.isLate ? ' (tarde)' : ''}</dd></div>
+                  <div><dt className="text-stone-500">Total</dt><dd className="font-medium text-stone-900">{money(o.total)}</dd></div>
+                </dl>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setExpanded(expanded === o.id ? null : o.id)}
+                    className="rounded-md border border-stone-300 min-h-11 px-3 py-2 text-xs text-stone-700 hover:bg-stone-100 focus-visible:ring-2 focus-visible:ring-primary/30"
+                  >
+                    {expanded === o.id ? 'Ocultar' : 'Detalle'}
+                  </button>
+                  {canManage && o.status === 'PENDING' && (
+                    <button
+                      type="button"
+                      onClick={() => handleStatusChange(o, 'SENT')}
+                      className="rounded-md border border-sky-300 min-h-11 px-3 py-2 text-xs text-sky-700 hover:bg-sky-50 focus-visible:ring-2 focus-visible:ring-primary/30"
+                    >
+                      Enviar
+                    </button>
+                  )}
+                  {canManage && o.status === 'SENT' && (
+                    <button
+                      type="button"
+                      onClick={() => handleReceive(o)}
+                      className="rounded-md border border-emerald-300 min-h-11 px-3 py-2 text-xs text-emerald-700 hover:bg-emerald-50 focus-visible:ring-2 focus-visible:ring-primary/30"
+                    >
+                      Recibir
+                    </button>
+                  )}
+                  {canManage && (o.status === 'PENDING' || o.status === 'SENT') && (
+                    <button
+                      type="button"
+                      onClick={() => handleStatusChange(o, 'CANCELLED')}
+                      className="rounded-md border border-red-300 min-h-11 px-3 py-2 text-xs text-red-700 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-primary/30"
+                    >
+                      Cancelar
+                    </button>
+                  )}
+                </div>
+                {expanded === o.id && (
+                  <div className="mt-3 rounded-md bg-stone-50 p-3">
+                    <table className="min-w-full text-xs">
+                      <thead className="text-left text-stone-500">
+                        <tr>
+                          <th className="py-1">Producto</th>
+                          <th className="py-1 text-right">Cant.</th>
+                          <th className="py-1 text-right">Costo unit.</th>
+                          <th className="py-1 text-right">Subtotal</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-stone-200">
+                        {o.items.map((it) => (
+                          <tr key={it.id}>
+                            <td className="py-1 text-stone-700">
+                              {it.product.name} <span className="text-stone-400">({it.product.sku})</span>
+                            </td>
+                            <td className="py-1 text-right tabular-nums">{it.quantity}</td>
+                            <td className="py-1 text-right tabular-nums">{money(it.unitCost)}</td>
+                            <td className="py-1 text-right tabular-nums">{money(it.unitCost * it.quantity)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <p className="mt-2 text-xs text-stone-500">
+                      Creada: {new Date(o.createdAt).toLocaleString('es-CO')}
+                      {o.receivedDate && ` · Recibida: ${new Date(o.receivedDate).toLocaleString('es-CO')}`}
+                    </p>
+                  </div>
+                )}
+              </article>
+            ))}
           </div>
           <Pagination page={page} totalPages={totalPages} onChange={setPage} />
         </>
@@ -499,7 +583,7 @@ export default function ComprasPage() {
                     <button
                       type="button"
                       onClick={() => addItem(p)}
-                      className="rounded-md bg-sky-700 px-2 py-1 text-xs font-medium text-white hover:bg-sky-800"
+                      className="rounded-md bg-sky-700 min-h-11 px-3 py-2 text-xs font-medium text-white hover:bg-sky-800"
                     >
                       Agregar
                     </button>
@@ -532,7 +616,7 @@ export default function ComprasPage() {
                           min={1}
                           value={i.quantity}
                           onChange={(e) => updateItem(i.productId, 'quantity', Number(e.target.value))}
-                          className="w-16 rounded-md border border-stone-300 px-2 py-1 text-xs focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                          className="w-16 rounded-md border border-stone-300 min-h-11 px-3 py-2 text-xs focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
                         />
                       </td>
                       <td className="px-3 py-2 text-right">
@@ -542,7 +626,7 @@ export default function ComprasPage() {
                           min={0}
                           value={i.unitCost}
                           onChange={(e) => updateItem(i.productId, 'unitCost', Number(e.target.value))}
-                          className="w-24 rounded-md border border-stone-300 px-2 py-1 text-xs focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                          className="w-24 rounded-md border border-stone-300 min-h-11 px-3 py-2 text-xs focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
                         />
                       </td>
                       <td className="px-3 py-2 text-right">

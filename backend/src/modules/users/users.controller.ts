@@ -4,11 +4,14 @@ import {
   Delete,
   Get,
   HttpCode,
+  HttpStatus,
   NotFoundException,
   Param,
   ParseIntPipe,
   Post,
   Put,
+  Query,
+  UsePipes,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
@@ -19,9 +22,14 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { ApiStandardSchemaValidationPipe } from '../../shared/standard-schema.pipe';
 import { AccessPolicy } from '../auth/access.policy';
 import type { AuthUser } from '../auth/auth.types';
 import { CreateUserDto } from './dto/create-user.dto';
+import {
+  userListQuerySchema,
+  type UserListQuery,
+} from './dto/user-list.schemas';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
 
@@ -31,6 +39,20 @@ import { UsersService } from './users.service';
 @Controller('users')
 export class UsersController {
   constructor(private readonly users: UsersService) {}
+
+  @Get()
+  @UsePipes(
+    new ApiStandardSchemaValidationPipe(HttpStatus.UNPROCESSABLE_ENTITY),
+  )
+  @ApiOperation({
+    summary: 'List users with filters and pagination',
+    description: 'Returns active and inactive users ordered by id descending.',
+  })
+  @ApiResponse({ status: 200, description: 'Paginated user list' })
+  @ApiResponse({ status: 422, description: 'Invalid query parameters' })
+  list(@Query({ schema: userListQuerySchema }) query: UserListQuery) {
+    return this.users.list(query);
+  }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get a user by id' })
