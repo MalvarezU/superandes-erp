@@ -76,7 +76,7 @@ export class DeepSeekClient {
     this.client = new OpenAI({
       apiKey,
       baseURL: baseUrl,
-      timeout: 15_000,
+      timeout: 30_000,
       maxRetries: 1,
     });
   }
@@ -101,7 +101,7 @@ export class DeepSeekClient {
         messages: input.messages as OpenAI.Chat.Completions.ChatCompletionMessageParam[],
         tools: input.tools as OpenAI.Chat.Completions.ChatCompletionTool[] | undefined,
         tool_choice: input.toolChoice ?? (input.tools?.length ? 'auto' : undefined),
-        max_tokens: input.maxTokens ?? 600,
+        max_tokens: input.maxTokens ?? 2000,
         temperature: input.temperature ?? 0.2,
       });
 

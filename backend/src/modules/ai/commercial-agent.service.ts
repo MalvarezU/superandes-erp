@@ -83,8 +83,11 @@ export class CommercialAgentService {
             { role: 'system', content: this.systemPrompt },
             { role: 'user', content: JSON.stringify(data) },
           ],
-          maxTokens: 600,
+          maxTokens: 2000,
         });
+        this.logger.warn(
+          `Inventory raw (finish=${completion.finishReason}, tokens=${completion.usage.completionTokens}): ${(completion.content ?? '').slice(0, 500)}`,
+        );
         const parsed = this.parseStrictJson(completion.content ?? '');
         if (!parsed) throw new Error('Invalid JSON');
         output = parsed;

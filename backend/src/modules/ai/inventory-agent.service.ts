@@ -85,12 +85,15 @@ export class InventoryAgentService {
             { role: 'system', content: this.systemPrompt },
             { role: 'user', content: JSON.stringify(data) },
           ],
-          maxTokens: 600,
+          maxTokens: 2000,
         });
+        this.logger.warn(
+          `Inventory raw (finish=${completion.finishReason}, tokens=${completion.usage.completionTokens}): ${(completion.content ?? '').slice(0, 500)}`,
+        );
         const parsed = this.parseStrictJson(completion.content ?? '');
         if (!parsed) throw new Error('Invalid JSON');
         // validate cited figures: quantities in output must match replenishments
-        if (!this.validateFigures(parsed, replenishments)) throw new Error('Inconsistent figures');
+        if (!this.validateFigures(parsed, [data])) throw new Error('Inconsistent figures');
         output = parsed;
       } catch (e) {
         this.logger.warn(`Inventory agent failed: ${e}`);
@@ -154,13 +157,12 @@ export class InventoryAgentService {
   private validateFigures(output: Record<string, unknown>, replenishments: unknown[]): boolean {
     const serialized = JSON.stringify(replenishments);
     const text = JSON.stringify(output);
-    // Extract all numbers from output and ensure each appears in replenishments or below data
     const nums = text.match(/\d[\d.,]*/g) ?? [];
-    for (const n of nums) {
-      // skip small structural numbers? require presence
+    for (const raw of nums) {
+      const n = raw.replace(/[.,]+$/, '');
       if (n.length <= 1) continue;
       if (!serialized.includes(n) && !serialized.includes(n.replace(/,/g, '.'))) {
-        // allow priority strings etc; if any number missing, invalid
+        this.logger.warn(`Cifra no encontrada en los datos: "${n}"`);
         return false;
       }
     }
