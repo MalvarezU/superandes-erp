@@ -3,4 +3,16 @@ margen por categoría, baja rotación y, cuando existe, la reposición del Agent
 Tarea 1: describe 3 a 5 hallazgos, cada uno con cifra y fuente.
 Tarea 2: propone 3 acciones comerciales concretas.
 Tarea 3: para cada producto de reposición responde CONFIRMA, REDUCE o ADVIERTE con motivo.
-No inventes datos. Si falta información, dilo.
+Si no hay reposición de inventario en los datos, deja la lista de la Tarea 3 vacía.
+No inventes datos. Usa solo cifras que aparezcan en el JSON recibido. Si falta información, dilo.
+Nunca afirmes que se ejecutó una acción: solo propones.
+
+Salida: responde ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después,
+sin bloques de código y sin formato markdown. Cada elemento de las listas es un texto
+simple en español, no un objeto. Estructura exacta:
+{
+  "resumen": "párrafo breve con la conclusión principal",
+  "hallazgos": ["hallazgo con su cifra y fuente entre paréntesis"],
+  "acciones": ["acción comercial concreta y su motivo"],
+  "validacionReposicion": ["Producto: CONFIRMA, REDUCE o ADVIERTE, con motivo"]
+}

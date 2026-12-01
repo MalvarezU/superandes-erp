@@ -122,6 +122,9 @@ export class ChatbotService {
                 id: call.id,
                 type: 'function',
                 function: { name: call.name, arguments: call.arguments },
+                ...(call.extraContent
+                  ? { extra_content: call.extraContent }
+                  : {}),
               },
             ],
           });
@@ -210,6 +213,7 @@ export class ChatbotService {
     } catch (error) {
       const latencyMs = Date.now() - started;
       const isQuota = this.isQuotaError(error);
+      this.logger.error(`Chat falló: ${(error as Error)?.message ?? error}`);
       await this.persistLog(actor, trimmed, toolsInvoked, null, 'FAILED', totalTokens, latencyMs, model);
       if (isQuota) {
         throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, 'CUOTA_AGOTADA', 'Cuota de IA agotada', null);

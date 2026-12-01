@@ -15,6 +15,7 @@ export interface LlmToolCall {
   id: string;
   name: string;
   arguments: string;
+  extraContent?: unknown;
 }
 
 export interface LlmUsage {
@@ -39,6 +40,7 @@ export interface LlmCompleteInput {
       id: string;
       type: 'function';
       function: { name: string; arguments: string };
+      extra_content?: unknown;
     }>;
   }>;
   tools?: LlmToolDefinition[];
@@ -74,7 +76,7 @@ export class DeepSeekClient {
     this.client = new OpenAI({
       apiKey,
       baseURL: baseUrl,
-      timeout: 15_000,
+      timeout: 30_000,
       maxRetries: 1,
     });
   }
@@ -99,20 +101,25 @@ export class DeepSeekClient {
         messages: input.messages as OpenAI.Chat.Completions.ChatCompletionMessageParam[],
         tools: input.tools as OpenAI.Chat.Completions.ChatCompletionTool[] | undefined,
         tool_choice: input.toolChoice ?? (input.tools?.length ? 'auto' : undefined),
-        max_tokens: input.maxTokens ?? 600,
+        max_tokens: input.maxTokens ?? 2000,
         temperature: input.temperature ?? 0.2,
       });
 
       const choice = response.choices?.[0];
       const message = choice?.message;
       const toolCalls: LlmToolCall[] = (message?.tool_calls ?? [])
-        .filter((call): call is OpenAI.Chat.Completions.ChatCompletionMessageToolCall & { function: { name: string; arguments: string } } =>
-          call.type === 'function',
+        .filter(
+          (
+            call,
+          ): call is OpenAI.Chat.Completions.ChatCompletionMessageToolCall & {
+            function: { name: string; arguments: string };
+          } => call.type === 'function',
         )
         .map((call) => ({
           id: call.id,
           name: (call as any).function.name,
           arguments: (call as any).function.arguments,
+          extraContent: (call as any).extra_content,
         }));
 
       return {
