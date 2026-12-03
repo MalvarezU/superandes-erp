@@ -47,7 +47,7 @@ export default function TrendChart({
   const tickInterval = Math.max(1, Math.ceil(data.length / 5) - 1);
 
   return (
-    <div data-chart-visual className="h-64 w-full">
+    <div data-chart-visual className="h-64 w-full min-w-0 tabular-nums">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={data}
@@ -73,7 +73,7 @@ export default function TrendChart({
           <Tooltip
             labelFormatter={(value) => formatChartPeriod(String(value), 'long')}
             formatter={(value) => [valueFormatter(Number(value)), label]}
-            contentStyle={{ border: '1px solid #CBD5E1', borderRadius: 12, fontSize: 14 }}
+            contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: 12, fontSize: 14, color: '#1E293B' }}
           />
           <Line
             type="monotone"

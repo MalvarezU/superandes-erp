@@ -1,0 +1,31 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+flowchart LR
+  U[Usuario] --> API[NestJS]
+
+  subgraph EXT[Servicio externo]
+    LLM[DeepSeek API]
+    PAYPAL[PayPal Sandbox]
+  end
+
+  subgraph BACKEND[Backend confiable]
+    API --> AUTH[Validar JWT, rol y sucursal]
+    AUTH --> AI[Orquestador de IA]
+    AUTH --> SVC[Servicios transaccionales]
+    AUTH --> PAY[PaymentsService]
+    AUTH --> WS[Handshake WS: auth.token validado, rooms solo server-side]
+    AI <-->|Prompts / tool calls| LLM
+    AI --> ALLOW[Allowlist de tools]
+    ALLOW --> SVC
+    AI --> VALID[Validar JSON y cifras]
+    VALID --> HUMAN[Aprobación humana]
+    HUMAN --> SVC
+    PAY --> MONT[Verificar monto contra Sale.total en BD, nunca del frontend]
+    MONT --> SVC
+    SVC --> ORM[Prisma Client]
+    ORM --> DB[(MariaDB)]
+  end
+
+  PAY <-->|Orden y captura| PAYPAL
+
+  NOTE[Sin credenciales ni acceso directo a BD] -.-> LLM
+  NOTE2[PayPal: sin credenciales ni acceso a BD] -.-> PAYPAL

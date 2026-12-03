@@ -49,8 +49,15 @@ export function BranchPerformanceComparison({ data, currencyFormatter }: Props) 
             {sorted.map((item) => (
               <tr
                 key={item.branchId}
+                tabIndex={0}
                 onClick={() => setSelectedBranchId(item.branchId)}
-                className={`cursor-pointer transition-colors ${selectedBranchId === item.branchId ? 'bg-primary-soft' : 'hover:bg-surface-muted'}`}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setSelectedBranchId(item.branchId);
+                  }
+                }}
+                className={`cursor-pointer transition-colors focus-visible:bg-primary-soft ${selectedBranchId === item.branchId ? 'bg-primary-soft' : 'hover:bg-surface-muted'}`}
               >
                 <th scope="row" className="max-w-64 break-words px-3 py-3 text-left font-medium text-text [overflow-wrap:anywhere]">{item.label}</th>
                 <td className="px-3 py-3 text-right font-semibold tabular-nums text-text">{currencyFormatter(item.revenue)}</td>
@@ -68,13 +75,14 @@ export function BranchPerformanceComparison({ data, currencyFormatter }: Props) 
             key={item.branchId}
             type="button"
             onClick={() => setSelectedBranchId(item.branchId)}
+            aria-pressed={selectedBranchId === item.branchId}
             className={`block w-full rounded-xl border px-3 py-3 text-left transition-colors ${selectedBranchId === item.branchId ? 'border-primary bg-primary-soft' : 'border-slate-200 bg-surface hover:bg-surface-muted'}`}
           >
             <p className="text-sm font-semibold text-text [overflow-wrap:anywhere]">{item.label}</p>
             <dl className="mt-2 grid grid-cols-3 gap-2 text-[12px]">
-              <div><dt className="text-text-muted">Ventas</dt><dd className="font-medium text-text">{currencyFormatter(item.revenue)}</dd></div>
-              <div><dt className="text-text-muted">Margen</dt><dd className="font-medium text-text">{formatPercent(item.marginPercent)}</dd></div>
-              <div><dt className="text-text-muted">Agotados</dt><dd className="font-medium text-text">{item.stockoutCount.toLocaleString('es-CO')}</dd></div>
+              <div><dt className="text-text-muted">Ventas</dt><dd className="font-medium tabular-nums text-text">{currencyFormatter(item.revenue)}</dd></div>
+              <div><dt className="text-text-muted">Margen</dt><dd className="font-medium tabular-nums text-text">{formatPercent(item.marginPercent)}</dd></div>
+              <div><dt className="text-text-muted">Agotados</dt><dd className="font-medium tabular-nums text-text">{item.stockoutCount.toLocaleString('es-CO')}</dd></div>
             </dl>
           </button>
         ))}

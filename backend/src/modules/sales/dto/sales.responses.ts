@@ -18,6 +18,7 @@ export interface SaleResponseDto {
   userId: number;
   occurredAt: Date;
   total: number;
+  status: string;
   branch: {
     id: number;
     name: string;

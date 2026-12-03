@@ -8,11 +8,13 @@ export function Modal({
   title,
   onClose,
   children,
+  wide = false,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: React.ReactNode;
+  wide?: boolean;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const invokerRef = useRef<HTMLElement | null>(null);
@@ -54,7 +56,7 @@ export function Modal({
           onClose();
         }
       }}
-      className="fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-surface p-0 text-text shadow-xl"
+      className={`fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${wide ? 'max-w-[90vw]' : 'max-w-lg'} overflow-y-auto rounded-2xl border border-slate-200 bg-surface p-0 text-text shadow-xl`}
     >
       <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4">
         <h2 id={titleId} className="text-base font-semibold tracking-tight text-text">{title}</h2>

@@ -25,6 +25,15 @@ export const envValidationSchema = z.object({
     .default('true')
     .transform((value) => value === 'true'),
   AI_DAILY_BUDGET_USD: z.coerce.number().nonnegative().default(5),
+  PAYPAL_CLIENT_ID: z.string().optional(),
+  PAYPAL_CLIENT_SECRET: z.string().optional(),
+  PAYPAL_API_BASE: z
+    .string()
+    .url()
+    .default('https://api-m.sandbox.paypal.com'),
+  PAYPAL_RETURN_URL: z.string().url().optional(),
+  PAYPAL_CANCEL_URL: z.string().url().optional(),
+  FRONTEND_URL: z.string().url().default('http://localhost:3000'),
 });
 
 

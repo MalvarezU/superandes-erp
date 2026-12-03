@@ -2,12 +2,18 @@ import {
   ForbiddenException,
   HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '../../generated/prisma/client';
 import type { PurchaseOrderStatus } from '../../generated/prisma/enums';
 import { ApiException } from '../../shared/api-exception';
 import { PrismaService } from '../../shared/prisma.service';
+import {
+  domainChannel,
+  type DomainEventData,
+} from '../realtime/realtime.events';
 import type { AuthUser } from '../auth/auth.types';
 import type {
   CreatePurchaseOrderInput,
@@ -49,7 +55,12 @@ const maxTotal = new Prisma.Decimal('9999999999.99');
 
 @Injectable()
 export class PurchaseOrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(PurchaseOrdersService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly events: EventEmitter2,
+  ) {}
 
   async list(
     actor: AuthUser,
@@ -120,7 +131,7 @@ export class PurchaseOrdersService {
     }
     this.ensureUniqueProducts(input);
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const [branch, supplier] = await Promise.all([
         tx.branch.findUnique({
           where: { id: branchId },
@@ -208,6 +219,19 @@ export class PurchaseOrdersService {
       });
       return this.toResponse(order);
     });
+
+    this.emitDomainEvent('purchase-order.created', {
+      name: 'purchase-order.created',
+      branchId: result.branchId,
+      payload: {
+        id: result.id,
+        status: result.status,
+        branchName: result.branch?.name,
+        expectedDate: result.expectedDate,
+      },
+    });
+
+    return result;
   }
 
   async updateStatus(
@@ -224,7 +248,7 @@ export class PurchaseOrdersService {
       throw this.invalidTransitionError();
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const updateResult = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.purchaseOrder.updateMany({
         where: {
           id,
@@ -253,6 +277,23 @@ export class PurchaseOrdersService {
       });
       return this.toResponse(order);
     });
+
+    const statusEventName =
+      input.status === 'SENT'
+        ? ('purchase-order.sent' as const)
+        : ('purchase-order.cancelled' as const);
+    this.emitDomainEvent(statusEventName, {
+      name: statusEventName,
+      branchId: updateResult.branchId,
+      payload: {
+        id: updateResult.id,
+        status: updateResult.status,
+        branchName: updateResult.branch?.name,
+        expectedDate: updateResult.expectedDate,
+      },
+    });
+
+    return updateResult;
   }
 
   async receive(
@@ -272,7 +313,7 @@ export class PurchaseOrdersService {
     const receivedDate = new Date();
     const isLate = receivedDate > existing.expectedDate;
 
-    return this.prisma.$transaction(async (tx) => {
+    const receiveResult = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.purchaseOrder.updateMany({
         where: { id, branchId: existing.branchId, status: 'SENT' },
         data: { status: 'RECEIVED', receivedDate },
@@ -340,6 +381,32 @@ export class PurchaseOrdersService {
       });
       return this.toResponse(order);
     });
+
+    this.emitDomainEvent('purchase-order.received', {
+      name: 'purchase-order.received',
+      branchId: receiveResult.branchId,
+      payload: {
+        id: receiveResult.id,
+        status: receiveResult.status,
+        branchName: receiveResult.branch?.name,
+        expectedDate: receiveResult.expectedDate,
+      },
+    });
+
+    return receiveResult;
+  }
+
+  private emitDomainEvent(
+    name: DomainEventData['name'],
+    data: DomainEventData,
+  ): void {
+    try {
+      this.events.emit(domainChannel(name), data);
+    } catch (error) {
+      this.logger.warn(
+        `Realtime broadcast failed for ${name}: ${(error as Error)?.message ?? error}`,
+      );
+    }
   }
 
   private resolveBranchId(

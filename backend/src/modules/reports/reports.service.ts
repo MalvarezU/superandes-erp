@@ -26,6 +26,8 @@ export type ReportsOverviewResponse = {
     margin: number;
     marginPercent: number;
     quantity: number;
+    inventoryCost: number;
+    turnover: number;
   }>;
   branchPerformance: Array<{
     branchId: number;
@@ -417,6 +419,8 @@ export class ReportsService {
           margin,
           marginPercent: entry.total === 0 ? 0 : (margin / entry.total) * 100,
           quantity: entry.quantity,
+          inventoryCost: 0,
+          turnover: 0,
         };
       })
       .sort((a, b) => b.revenue - a.revenue || a.categoryId - b.categoryId);
@@ -448,11 +452,44 @@ export class ReportsService {
       select: {
         quantity: true,
         product: {
-          select: { id: true, sku: true, name: true, minStock: true },
+          select: {
+            id: true,
+            sku: true,
+            name: true,
+            minStock: true,
+            cost: true,
+            categoryId: true,
+            category: { select: { id: true, name: true } },
+          },
         },
         branch: { select: { id: true, name: true } },
       },
     });
+
+    // KPI-8 breakdown by category (MVP: current inventory valued at cost
+    // is used as the average inventory, same simplification as KpiService).
+    // inventoryWhere already applies the branch/category filters, so the
+    // rows below respect them without extra queries (no N+1).
+    const inventoryCostByCategory = new Map<
+      number,
+      { categoryName: string; cost: number }
+    >();
+    for (const row of inventoryRows) {
+      const categoryId = row.product.categoryId;
+      const inventoryEntry = inventoryCostByCategory.get(categoryId) ?? {
+        categoryName: row.product.category.name,
+        cost: 0,
+      };
+      inventoryEntry.cost += row.quantity * Number(row.product.cost);
+      inventoryCostByCategory.set(categoryId, inventoryEntry);
+    }
+
+    for (const entry of categoryPerformance) {
+      const inventoryCost =
+        inventoryCostByCategory.get(entry.categoryId)?.cost ?? 0;
+      entry.inventoryCost = inventoryCost;
+      entry.turnover = inventoryCost > 0 ? entry.cost / inventoryCost : 0;
+    }
 
     const statusOrder = ['normal', 'bajo', 'agotado'] as const;
     const statusCounts = new Map<string, number>();

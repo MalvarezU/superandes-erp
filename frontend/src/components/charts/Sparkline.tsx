@@ -27,7 +27,7 @@ export default function Sparkline({
   const data = points.map((point) => ({ x: point.period, y: point.value }));
 
   return (
-    <div className="mt-2">
+    <div className="mt-2 min-w-0 tabular-nums">
       <p id={descriptionId} className="sr-only">Usá las flechas izquierda y derecha para recorrer los valores del periodo.</p>
       <div className="h-11 w-full">
         <ResponsiveContainer width="100%" height="100%">
@@ -43,7 +43,7 @@ export default function Sparkline({
             <Tooltip
               labelFormatter={(value) => formatChartPeriod(String(value), 'long')}
               formatter={(value) => [valueFormatter(Number(value)), 'Valor']}
-              contentStyle={{ border: '1px solid #CBD5E1', borderRadius: 12, fontSize: 12 }}
+              contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: 12, fontSize: 12, color: '#1E293B' }}
             />
             <Line
               type="monotone"

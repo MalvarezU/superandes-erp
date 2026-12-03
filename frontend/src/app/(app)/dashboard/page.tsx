@@ -16,9 +16,12 @@ import {
   CATEGORY_QUADRANT_LABELS,
   formatChartPeriod,
   formatPercent,
+  formatTrendValue,
   toBranchChartData,
   toCategoryPerformanceChartData,
+  toCategoryTurnoverChartData,
   toInventoryHealthData,
+  toLowRotationChartData,
   toOrdersStatusChartData,
   toSalesByHourHeatmapData,
   toStockCoverageChartData,
@@ -77,6 +80,10 @@ function number(value: number): string {
 
 function currency(value: number): string {
   return `$${number(value)}`;
+}
+
+function turnover(value: number): string {
+  return `${value.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
 }
 
 function KpiSkeletons() {
@@ -285,7 +292,25 @@ export default function DashboardPage() {
   const inventoryHealth = useMemo(() => overview ? toInventoryHealthData(overview.inventoryStatus) : { normal: 0, bajo: 0, agotado: 0 }, [overview]);
   const inventoryTotal = inventoryHealth.normal + inventoryHealth.bajo + inventoryHealth.agotado;
   const categoryPerformance = useMemo(() => overview ? toCategoryPerformanceChartData(overview.categoryPerformance ?? []) : [], [overview]);
+  const categoryTurnover = useMemo(() => overview ? toCategoryTurnoverChartData(overview.categoryPerformance ?? []) : [], [overview]);
+  const categoryTurnoverRows = useMemo(() => {
+    const byName = new Map((overview?.categoryPerformance ?? []).map((item) => [item.categoryName, item]));
+    return categoryTurnover.map((row) => {
+      const item = byName.get(row.label);
+      return {
+        label: row.label,
+        value: turnover(row.value),
+        details: {
+          'Costo vendido': currency(item?.cost ?? 0),
+          'Costo inventario': currency(item?.inventoryCost ?? 0),
+          'Rotación': turnover(item?.turnover ?? 0),
+          'Unidades': number(item?.quantity ?? 0),
+        },
+      };
+    });
+  }, [overview, categoryTurnover]);
   const stockCoverage = useMemo(() => overview ? toStockCoverageChartData(overview.stockCoverage ?? []) : [], [overview]);
+  const lowRotation = useMemo(() => overview ? toLowRotationChartData(overview.stockCoverage ?? []) : [], [overview]);
   const salesByHour = useMemo(() => toSalesByHourHeatmapData(overview?.salesByHour ?? []), [overview]);
   const purchasePerformance = overview?.purchasePerformance ?? EMPTY_PURCHASE_PERFORMANCE;
   const hasHourlySales = salesByHour.some((item) => item.total > 0 || item.salesCount > 0);
@@ -296,11 +321,7 @@ export default function DashboardPage() {
   const visibleCritical = showAllCritical ? sortedCritical : sortedCritical.slice(0, 8);
   const criticalCountLabel = sortedCritical.length === 1 ? 'producto crítico' : 'productos críticos';
   const activeFilterCount = Number(Boolean(branchId)) + Number(Boolean(categoryId)) + Number(Boolean(dateFrom || dateTo));
-  const trendFormatter = (value: number) => {
-    const suffix = seriesMetric === 'grossMarginPercent' ? '%' : '';
-    const formatted = seriesMetric === 'totalSales' || seriesMetric === 'averageTicket' ? currency(value) : `${number(value)}${suffix}`;
-    return formatted;
-  };
+  const trendFormatter = (value: number) => formatTrendValue(seriesMetric, value);
 
   return (
     <div className="space-y-6">
@@ -321,7 +342,7 @@ export default function DashboardPage() {
             <Icon name="filter" size={17} className="text-primary" />
             <span>Filtros</span>
             <span className="font-normal text-text-muted">{period.currentLabel}</span>
-            {activeFilterCount > 0 ? <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs text-primary-text">{activeFilterCount} {activeFilterCount === 1 ? 'filtro activo' : 'filtros activos'}</span> : null}
+            {activeFilterCount > 0 ? <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs tabular-nums text-primary-text">{activeFilterCount} {activeFilterCount === 1 ? 'filtro activo' : 'filtros activos'}</span> : null}
           </span>
           <Icon name="chevron-right" size={18} className="shrink-0 text-text-muted transition-transform group-open:rotate-90 motion-reduce:transition-none" />
         </summary>
@@ -397,7 +418,9 @@ export default function DashboardPage() {
           period={period.currentLabel}
           source="API de reportes"
           loading={overviewLoading}
+          error={overviewError}
           emptyMessage={!overviewLoading && inventoryTotal === 0 ? 'Sin datos de inventario' : null}
+          onRetry={() => setOverviewReload((value) => value + 1)}
           tableRows={[
             { label: 'Normal', value: number(inventoryHealth.normal) },
             { label: 'Stock bajo', value: number(inventoryHealth.bajo) },
@@ -442,133 +465,176 @@ export default function DashboardPage() {
           <h2 id="charts-title" className="text-lg font-semibold tracking-tight text-text">Panorama operativo</h2>
           <p className="mt-1 text-sm text-text-muted">Ventas, inventario y pedidos con los filtros actuales.</p>
         </div>
-        {overviewError ? <ErrorState message={overviewError} onRetry={() => setOverviewReload((value) => value + 1)} /> : null}
-        {!overviewError ? (
-          <>
-          <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-            <ChartCard
-              title="Ventas por sucursal"
-              description="Ingresos por sucursal en el periodo."
-              period={period.currentLabel}
-              source="API de reportes"
-              loading={overviewLoading}
-              emptyMessage={!overviewLoading && branchData.length === 0 ? 'Sin ventas por sucursal' : null}
-              tableRows={branchData.map((row) => ({ label: row.label, value: currency(row.value) }))}
-              exportName="ventas-por-sucursal"
-            >
-              <HorizontalBarChart data={branchData} color="#2563EB" valueFormatter={currency} label="Ventas por sucursal" />
-            </ChartCard>
-            <ChartCard
-              title="Top productos por ingresos"
-              description="Los productos con mayor ingreso en el periodo."
-              period={period.currentLabel}
-              source="API de reportes"
-              loading={overviewLoading}
-              emptyMessage={!overviewLoading && topProductData.length === 0 ? 'Sin productos con ventas' : null}
-              tableRows={topProductData.map((row) => ({ label: row.label, value: currency(row.value) }))}
-              exportName="top-productos"
-            >
-              <HorizontalBarChart data={topProductData} color="#059669" valueFormatter={currency} label="Top productos por ingresos" />
-            </ChartCard>
-            <ChartCard
-              title="Estado de pedidos"
-              description="Pedidos de compra por estado."
-              period={period.currentLabel}
-              source="API de reportes"
-              loading={overviewLoading}
-              emptyMessage={!overviewLoading && orderData.length === 0 ? 'Sin pedidos en el periodo' : null}
-              tableRows={orderData.map((row) => ({ label: row.label, value: number(row.value) }))}
-              exportName="estado-pedidos"
-            >
-              <VerticalBarChart data={orderData} label="Estado de pedidos" />
-            </ChartCard>
-            <ChartCard
-              title="Resumen de compras"
-              description="Puntualidad de recepciones y tiempo promedio de abastecimiento."
-              period={period.currentLabel}
-              source="API de reportes"
-              loading={overviewLoading}
-              emptyMessage={!overviewLoading && purchasePerformance.total === 0 ? 'Sin pedidos de compra' : null}
-              onRetry={() => setOverviewReload((value) => value + 1)}
-              tableRows={[
-                { label: 'Pedidos', value: number(purchasePerformance.total) },
-                { label: 'Recibidos', value: number(purchasePerformance.received) },
-                { label: 'Tardíos', value: number(purchasePerformance.late) },
-                { label: 'Puntualidad', value: formatPercent(purchasePerformance.onTimeRate) },
-                { label: 'Lead time promedio', value: `${number(purchasePerformance.averageLeadDays)} días` },
-              ]}
-            >
-              <PurchasePerformanceSummary data={purchasePerformance} />
-            </ChartCard>
-          </div>
-
-          <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.75fr)]">
-            <ChartCard
-              title="Categorías: ingresos y margen"
-              description="Cuadrantes relativos a las medianas del periodo; cada burbuja representa una categoría."
-              period={period.currentLabel}
-              source="API de reportes"
-              loading={overviewLoading}
-              emptyMessage={!overviewLoading && categoryPerformance.length === 0 ? 'Sin ventas por categoría' : null}
-              onRetry={() => setOverviewReload((value) => value + 1)}
-              tableRows={categoryPerformance.map((row) => ({
-                label: row.label,
-                value: currency(row.revenue),
-                details: {
-                  Costo: currency(row.cost),
-                  Margen: currency(row.margin),
-                  'Margen %': formatPercent(row.marginPercent),
-                  Unidades: number(row.quantity),
-                  Cuadrante: CATEGORY_QUADRANT_LABELS[row.quadrant],
-                },
-              }))}
-              exportName="categorias-ingresos-margen"
-            >
-              <CategoryQuadrantChart data={overview?.categoryPerformance ?? []} />
-            </ChartCard>
-            <ChartCard
-              title="Cobertura de stock"
-              description="Días de cobertura de los productos con mayor riesgo; la tabla incluye hasta 20 registros."
-              period={period.currentLabel}
-              source="API de reportes"
-              loading={overviewLoading}
-              emptyMessage={!overviewLoading && stockCoverage.length === 0 ? 'Sin cobertura de stock' : null}
-              onRetry={() => setOverviewReload((value) => value + 1)}
-              tableRows={stockCoverage.map((row) => ({
-                label: row.name,
-                value: row.coverageLabel,
-                details: {
-                  Sucursal: row.branchName,
-                  Cantidad: number(row.quantity),
-                  Mínimo: number(row.minStock),
-                  'Venta diaria': number(row.averageDailySales),
-                  Riesgo: row.riskLabel,
-                },
-              }))}
-              exportName="cobertura-stock"
-            >
-              <StockCoverageChart data={stockCoverage.slice(0, 20)} />
-            </ChartCard>
-          </div>
-
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
           <ChartCard
-            title="Ventas por hora"
-            description="Distribución de las ventas en las 24 horas UTC del periodo."
+            title="Ventas por sucursal"
+            description="Ingresos por sucursal en el periodo."
             period={period.currentLabel}
             source="API de reportes"
             loading={overviewLoading}
-            emptyMessage={!overviewLoading && !hasHourlySales ? 'Sin ventas en el periodo' : null}
+            error={overviewError}
+            emptyMessage={!overviewLoading && branchData.length === 0 ? 'Sin ventas por sucursal' : null}
             onRetry={() => setOverviewReload((value) => value + 1)}
-            tableRows={salesByHour.map((row) => ({
-              label: `${String(row.hour).padStart(2, '0')}:00`,
-              value: currency(row.total),
-              details: { Ventas: number(row.salesCount) },
-            }))}
+            tableRows={branchData.map((row) => ({ label: row.label, value: currency(row.value) }))}
+            exportName="ventas-por-sucursal"
           >
-            <SalesByHourHeatmap data={salesByHour} />
+            <HorizontalBarChart data={branchData} color="#2563EB" valueFormatter={currency} label="Ventas por sucursal" />
           </ChartCard>
-          </>
-        ) : null}
+          <ChartCard
+            title="Top productos por ingresos"
+            description="Los productos con mayor ingreso en el periodo."
+            period={period.currentLabel}
+            source="API de reportes"
+            loading={overviewLoading}
+            error={overviewError}
+            emptyMessage={!overviewLoading && topProductData.length === 0 ? 'Sin productos con ventas' : null}
+            onRetry={() => setOverviewReload((value) => value + 1)}
+            tableRows={topProductData.map((row) => ({ label: row.label, value: currency(row.value) }))}
+            exportName="top-productos"
+          >
+            <HorizontalBarChart data={topProductData} color="#059669" valueFormatter={currency} label="Top productos por ingresos" />
+          </ChartCard>
+          <ChartCard
+            title="Estado de pedidos"
+            description="Pedidos de compra por estado."
+            period={period.currentLabel}
+            source="API de reportes"
+            loading={overviewLoading}
+            error={overviewError}
+            emptyMessage={!overviewLoading && orderData.length === 0 ? 'Sin pedidos en el periodo' : null}
+            tableRows={orderData.map((row) => ({ label: row.label, value: number(row.value) }))}
+            exportName="estado-pedidos"
+          >
+            <VerticalBarChart data={orderData} label="Estado de pedidos" />
+          </ChartCard>
+          <ChartCard
+            title="Resumen de compras"
+            description="Puntualidad de recepciones y tiempo promedio de abastecimiento."
+            period={period.currentLabel}
+            source="API de reportes"
+            loading={overviewLoading}
+            error={overviewError}
+            emptyMessage={!overviewLoading && purchasePerformance.total === 0 ? 'Sin pedidos de compra' : null}
+            onRetry={() => setOverviewReload((value) => value + 1)}
+            tableRows={[
+              { label: 'Pedidos', value: number(purchasePerformance.total) },
+              { label: 'Recibidos', value: number(purchasePerformance.received) },
+              { label: 'Tardíos', value: number(purchasePerformance.late) },
+              { label: 'Puntualidad', value: formatPercent(purchasePerformance.onTimeRate) },
+              { label: 'Lead time promedio', value: `${number(purchasePerformance.averageLeadDays)} días` },
+            ]}
+          >
+            <PurchasePerformanceSummary data={purchasePerformance} />
+          </ChartCard>
+        </div>
+
+        <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.75fr)]">
+          <ChartCard
+            title="Categorías: ingresos y margen"
+            description="Cuadrantes relativos a las medianas del periodo; cada burbuja representa una categoría."
+            period={period.currentLabel}
+            source="API de reportes"
+            loading={overviewLoading}
+            error={overviewError}
+            emptyMessage={!overviewLoading && categoryPerformance.length === 0 ? 'Sin ventas por categoría' : null}
+            onRetry={() => setOverviewReload((value) => value + 1)}
+            tableRows={categoryPerformance.map((row) => ({
+              label: row.label,
+              value: currency(row.revenue),
+              details: {
+                Costo: currency(row.cost),
+                Margen: currency(row.margin),
+                'Margen %': formatPercent(row.marginPercent),
+                Unidades: number(row.quantity),
+                Cuadrante: CATEGORY_QUADRANT_LABELS[row.quadrant],
+              },
+            }))}
+            exportName="categorias-ingresos-margen"
+          >
+            <CategoryQuadrantChart data={overview?.categoryPerformance ?? []} />
+          </ChartCard>
+          <ChartCard
+            title="Cobertura de stock"
+            description="Días de cobertura de los productos con mayor riesgo; la tabla incluye hasta 20 registros."
+            period={period.currentLabel}
+            source="API de reportes"
+            loading={overviewLoading}
+            error={overviewError}
+            emptyMessage={!overviewLoading && stockCoverage.length === 0 ? 'Sin cobertura de stock' : null}
+            onRetry={() => setOverviewReload((value) => value + 1)}
+            tableRows={stockCoverage.map((row) => ({
+              label: row.name,
+              value: row.coverageLabel,
+              details: {
+                Sucursal: row.branchName,
+                Cantidad: number(row.quantity),
+                Mínimo: number(row.minStock),
+                'Venta diaria': number(row.averageDailySales),
+                Riesgo: row.riskLabel,
+              },
+            }))}
+            exportName="cobertura-stock"
+          >
+            <StockCoverageChart data={stockCoverage.slice(0, 20)} />
+          </ChartCard>
+        </div>
+
+        <ChartCard
+          title="Rotación de inventario por categoría"
+          description="Veces que cada categoría vendió su inventario en el periodo (costo de lo vendido / costo del inventario actual)."
+          period={period.currentLabel}
+          source="API de reportes"
+          loading={overviewLoading}
+          error={overviewError}
+          emptyMessage={!overviewLoading && categoryTurnover.length === 0 ? 'Sin rotación por categoría' : null}
+          onRetry={() => setOverviewReload((value) => value + 1)}
+          tableRows={categoryTurnoverRows}
+          exportName="rotacion-por-categoria"
+        >
+          <HorizontalBarChart data={categoryTurnover} color="#4F46E5" valueFormatter={turnover} label="Rotación de inventario por categoría" />
+        </ChartCard>
+
+        <ChartCard
+          title="Baja rotación: productos sin movimiento"
+          description="Productos con menos de 10 unidades vendidas en 30 días y stock disponible. El valor muestra las unidades estimadas vendidas en 30 días (venta diaria × 30)."
+          period={period.currentLabel}
+          source="API de reportes"
+          loading={overviewLoading}
+          error={overviewError}
+          emptyMessage={!overviewLoading && lowRotation.length === 0 ? 'Sin productos en baja rotación' : null}
+          onRetry={() => setOverviewReload((value) => value + 1)}
+          tableRows={lowRotation.map((row) => ({
+            label: row.label,
+            value: `${number(row.value)} uds`,
+            details: {
+              Sucursal: row.branchName,
+              Cantidad: number(row.quantity),
+              'Venta diaria': number(row.averageDailySales),
+              Riesgo: row.riskLabel,
+            },
+          }))}
+          exportName="baja-rotacion"
+        >
+          <HorizontalBarChart data={lowRotation} color="#D97706" valueFormatter={(value) => `${number(value)} uds`} label="Baja rotación: productos sin movimiento" />
+        </ChartCard>
+
+        <ChartCard
+          title="Ventas por hora"
+          description="Distribución de las ventas en las 24 horas UTC del periodo."
+          period={period.currentLabel}
+          source="API de reportes"
+          loading={overviewLoading}
+          error={overviewError}
+          emptyMessage={!overviewLoading && !hasHourlySales ? 'Sin ventas en el periodo' : null}
+          onRetry={() => setOverviewReload((value) => value + 1)}
+          tableRows={salesByHour.map((row) => ({
+            label: `${String(row.hour).padStart(2, '0')}:00`,
+            value: currency(row.total),
+            details: { Ventas: number(row.salesCount) },
+          }))}
+        >
+          <SalesByHourHeatmap data={salesByHour} />
+        </ChartCard>
       </section>
 
       <SectionCard
@@ -642,7 +708,7 @@ export default function DashboardPage() {
               </table>
             </div>
             <div className="flex flex-col gap-3 border-t border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <p className="text-xs text-text-muted">
+              <p className="text-xs tabular-nums text-text-muted">
                 Mostrando {visibleCritical.length} de {sortedCritical.length} {criticalCountLabel}{criticalHasMore ? ' cargados' : ''}
               </p>
               {sortedCritical.length > 8 ? (

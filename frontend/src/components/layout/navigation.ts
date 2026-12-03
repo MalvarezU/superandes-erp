@@ -18,6 +18,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Operación',
     items: [
       { href: '/', label: 'Inicio', roles: null, icon: 'home' },
+      { href: '/tablero', label: 'Tablero', roles: null, icon: 'activity' },
       { href: '/catalogo', label: 'Catálogo', roles: null, icon: 'package' },
       { href: '/inventario', label: 'Inventario', roles: null, icon: 'layers' },
       { href: '/ventas', label: 'Ventas', roles: ['ADMIN', 'MANAGER', 'CASHIER'], icon: 'cart' },

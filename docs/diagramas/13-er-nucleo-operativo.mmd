@@ -1,0 +1,72 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+erDiagram
+  direction LR
+  USERS ||--o{ SALES : registra
+  BRANCHES ||--o{ INVENTORY : contiene
+  BRANCHES ||--o{ SALES : vende
+  CATEGORIES ||--o{ PRODUCTS : clasifica
+  PRODUCTS ||--o{ INVENTORY : tiene_stock
+  PRODUCTS ||--o{ SALE_ITEMS : aparece_en
+  CUSTOMERS o|--o{ SALES : cliente_opcional
+  SALES ||--o{ SALE_ITEMS : contiene
+  SALES ||--o| PAYMENTS : liquida
+
+  USERS {
+    int id PK
+    string email UK
+    string rol
+  }
+  BRANCHES {
+    int id PK
+    string nombre
+  }
+  CUSTOMERS {
+    int id PK
+    string nombre
+    string email UK
+  }
+  CATEGORIES {
+    int id PK
+    string nombre
+  }
+  PRODUCTS {
+    int id PK
+    string sku UK
+    string nombre
+    int category_id FK
+    decimal precio_venta
+    int stock_minimo
+  }
+  INVENTORY {
+    int id PK
+    int product_id FK
+    int branch_id FK
+    int cantidad
+  }
+  SALES {
+    int id PK
+    int branch_id FK
+    int customer_id FK
+    int user_id FK
+    datetime fecha
+    decimal total
+    string estado "PENDING_PAYMENT|PAID|CANCELLED"
+  }
+  PAYMENTS {
+    int id PK
+    int sale_id UK
+    string proveedor
+    string orden_externa
+    string captura
+    decimal monto
+    string moneda
+    string estado "CREATED|APPROVED|CAPTURED|FAILED|CANCELLED"
+  }
+  SALE_ITEMS {
+    int id PK
+    int sale_id FK
+    int product_id FK
+    int cantidad
+    decimal precio_unitario
+    decimal costo_unitario
+  }

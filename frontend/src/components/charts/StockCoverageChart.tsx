@@ -131,9 +131,9 @@ export default function StockCoverageChart({
                 <span className="shrink-0 text-sm font-semibold tabular-nums text-text">{item.coverageLabel}</span>
               </div>
               <dl className="mt-2 grid grid-cols-4 gap-2 text-[12px] text-text-muted">
-                <div><dt>Stock</dt><dd className="font-medium text-text">{number(item.quantity)}</dd></div>
-                <div><dt>Mínimo</dt><dd className="font-medium text-text">{number(item.minStock)}</dd></div>
-                <div><dt>Venta/día</dt><dd className="font-medium text-text">{number(item.averageDailySales)}</dd></div>
+                <div><dt>Stock</dt><dd className="font-medium tabular-nums text-text">{number(item.quantity)}</dd></div>
+                <div><dt>Mínimo</dt><dd className="font-medium tabular-nums text-text">{number(item.minStock)}</dd></div>
+                <div><dt>Venta/día</dt><dd className="font-medium tabular-nums text-text">{number(item.averageDailySales)}</dd></div>
                 <div><dt>Riesgo</dt><dd className="font-medium text-text">{risk.label}</dd></div>
               </dl>
             </button>

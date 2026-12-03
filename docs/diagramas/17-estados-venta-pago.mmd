@@ -1,0 +1,25 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+stateDiagram-v2
+  direction LR
+
+  state "Venta (Sale.status)" as VENTA {
+    state "CANCELLED" as V_CANCELLED
+    [*] --> PAID: cobro en efectivo (default)
+    [*] --> PENDING_PAYMENT: cobro con tarjeta
+    PENDING_PAYMENT --> PAID: captura verificada (tarjeta) o cobro en efectivo
+    PENDING_PAYMENT --> V_CANCELLED: anulación (repone stock)
+  }
+
+  state "Pago (Payment.status)" as PAGO {
+    state "CANCELLED" as P_CANCELLED
+    [*] --> CREATED
+    CREATED --> CAPTURED: captura COMPLETED, monto y moneda verificados
+    CREATED --> FAILED: fallo de pasarela o monto distinto
+    CREATED --> P_CANCELLED: anulación de la venta
+  }
+
+  note right of VENTA
+    El MVP pasa de CREATED a CAPTURED tras la
+    aprobación del comprador en PayPal Sandbox.
+    APPROVED queda como estado futuro del modelo.
+  end note

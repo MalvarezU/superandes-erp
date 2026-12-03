@@ -30,6 +30,7 @@ No decorative gradients. No rainbow charts: each chart uses one semantic series 
 ## Typography
 - UI: Inter, loaded through `next/font/google`.
 - Codes and SKUs: JetBrains Mono. Numeric KPI values remain Inter with tabular figures.
+- Every numeric value in charts, tables, heatmaps and SVG ticks/labels uses tabular figures (`tabular-nums`, inherited into SVG text), so columns and series stay aligned.
 - Scale: 12 / 14 / 16 / 18 / 20 / 24 / 30 / 36 px.
 - Page titles: 30 px, weight 650, tracking -0.025em.
 - Section titles: 18 px, weight 650.
@@ -50,7 +51,7 @@ No decorative gradients. No rainbow charts: each chart uses one semantic series 
 ## Components
 - `PageHeader`: title, useful description and optional actions; no decorative eyebrow.
 - `SectionCard`: one consistent content surface with a concise heading and optional action.
-- `ChartCard`: chart title, description, period/source, loading/empty/error states, native data-table disclosure and individual SVG export. Alternative tables accept additional named metric columns.
+- `ChartCard`: chart title, description, period/source, loading/empty/error states, native data-table disclosure and individual SVG export. Alternative tables accept additional named metric columns. Clicking the card body (or the "Ampliar" icon button) opens an expanded modal view with the full chart, complete data table and export action; interactive controls inside the body are excluded from the trigger.
 - `CategoryQuadrantChart`: revenue versus margin scatter, median reference lines and unit-sized bubbles; one primary series color keeps the encoding semantic rather than decorative.
 - `StockCoverageChart`: zero-based days-of-cover bars with critical/low/healthy colors, keyboard-accessible chart navigation and a selected product detail panel.
 - `SalesByHourHeatmap`: 24 UTC hour cells with five discrete blue intensities, native button hit areas and a live hour summary.

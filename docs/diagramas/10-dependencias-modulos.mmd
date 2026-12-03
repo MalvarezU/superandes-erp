@@ -1,0 +1,38 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+flowchart TB
+  subgraph MODULES[Módulos NestJS de negocio]
+    AU[Auth]
+    BR[Branches]
+    CA[Categories]
+    PR[Products]
+    SU[Suppliers]
+    IN[Inventory]
+    SA[Sales]
+    PY[Payments]
+    PU[PurchaseOrders]
+    KP[KPIs]
+    RE[Reports]
+    AUD[Audit]
+    HE[Health]
+  end
+  RT[Realtime]
+  AI[AI]
+  SH[Shared: auth, config, prisma, errors]
+  EXT[[PayPal sandbox]]
+  LEG["Flecha sólida: import NestJS<br/>Flecha punteada: dependencia de datos vía Prisma o eventos"]
+  MODULES --> SH
+  PY --> AU
+  AI --> SH
+  AI --> KP
+  AI --> PU
+  SA -.-> IN
+  SA -.-> PR
+  PU -.-> PR
+  PU -.-> IN
+  KP -.-> SA
+  KP -.-> PU
+  KP -.-> IN
+  AI -.-> SA
+  AI -.-> IN
+  PY -.-> EXT
+  MODULES -.->|"eventos domain.* (RT escucha con @OnEvent, sin import)"| RT

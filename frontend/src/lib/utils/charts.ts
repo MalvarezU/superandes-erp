@@ -164,6 +164,17 @@ export function toBranchPerformanceChartData(
     .sort((a, b) => b.revenue - a.revenue || a.branchId - b.branchId);
 }
 
+export function toCategoryTurnoverChartData(
+  items: ReportsOverviewCategoryPerformance[],
+): ChartDatum[] {
+  return items
+    .map((item) => ({
+      label: item.categoryName,
+      value: Number.isFinite(item.turnover) ? item.turnover : 0,
+    }))
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label, 'es'));
+}
+
 export function toStockCoverageChartData(
   items: ReportsOverviewStockCoverage[],
 ): StockCoverageChartDatum[] {
@@ -186,6 +197,43 @@ export function toStockCoverageChartData(
         : b.daysOfCover === null ? -1 : a.daysOfCover - b.daysOfCover;
       return riskDifference || daysDifference || a.productId - b.productId || a.branchId - b.branchId;
     });
+}
+
+export interface LowRotationChartDatum extends ReportsOverviewStockCoverage {
+  label: string;
+  value: number;
+  riskLabel: string;
+}
+
+/**
+ * Umbral de baja rotación (KPI-5): menos de 10 unidades vendidas en 30 días
+ * con stock disponible, es decir `averageDailySales < 10/30`.
+ */
+export const LOW_ROTATION_DAILY_THRESHOLD = 10 / 30;
+
+export function toLowRotationChartData(
+  items: ReportsOverviewStockCoverage[],
+): LowRotationChartDatum[] {
+  return items
+    .filter(
+      (item) =>
+        item.quantity > 0 &&
+        (item.averageDailySales < LOW_ROTATION_DAILY_THRESHOLD || item.daysOfCover === null),
+    )
+    .map((item) => ({
+      ...item,
+      label: `${item.name} · ${item.branchName}`,
+      value: item.averageDailySales * 30,
+      riskLabel: STOCK_RISK_META[item.risk].label,
+    }))
+    .sort(
+      (a, b) =>
+        a.value - b.value ||
+        b.quantity - a.quantity ||
+        a.productId - b.productId ||
+        a.branchId - b.branchId,
+    )
+    .slice(0, 10);
 }
 
 export function toSalesByHourHeatmapData(
@@ -212,6 +260,21 @@ export function formatHourLabel(hour: number): string {
   return `${String(hour).padStart(2, '0')}:00`;
 }
 
+export function formatTrendValue(metric: string, value: number): string {
+  if (metric === 'totalSales' || metric === 'averageTicket') {
+    return `$${value.toLocaleString('es-CO', { maximumFractionDigits: 2 })}`;
+  }
+  if (metric === 'grossMarginPercent') {
+    return `${value.toLocaleString('es-CO', { maximumFractionDigits: 2 })}%`;
+  }
+  if (metric === 'inventoryTurnover') {
+    return `${value.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
+  }
+  if (metric === 'recurrentCustomers') {
+    return Math.round(value).toLocaleString('es-CO', { maximumFractionDigits: 0 });
+  }
+  return value.toLocaleString('es-CO', { maximumFractionDigits: 2 });
+}
 export function getSalesHeatLevel(total: number, peakTotal: number): number {
   if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(peakTotal) || peakTotal <= 0) return 0;
   const ratio = total / peakTotal;

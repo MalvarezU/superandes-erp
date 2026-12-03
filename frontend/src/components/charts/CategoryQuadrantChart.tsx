@@ -69,7 +69,7 @@ export default function CategoryQuadrantChart({
                     className={`block w-full rounded-lg border px-3 py-2 text-left transition-colors ${selectedId === item.categoryId ? 'border-primary bg-primary-soft' : 'border-transparent bg-surface hover:bg-slate-100'}`}
                   >
                     <p className="text-sm font-medium text-text [overflow-wrap:anywhere]">{item.label}</p>
-                    <div className="mt-1 flex flex-wrap gap-x-3 text-[12px] text-text-muted">
+                    <div className="mt-1 flex flex-wrap gap-x-3 text-[12px] tabular-nums text-text-muted">
                       <span>Ingresos: {currency(item.revenue)}</span>
                       <span>Margen: {formatPercent(item.marginPercent)}</span>
                     </div>
@@ -101,13 +101,14 @@ export default function CategoryQuadrantChart({
               key={item.categoryId}
               type="button"
               onClick={() => setSelectedId(item.categoryId)}
+              aria-pressed={selectedId === item.categoryId}
               className={`block w-full rounded-lg border px-3 py-2 text-left transition-colors ${selectedId === item.categoryId ? 'border-primary bg-primary-soft' : 'border-slate-200 bg-surface hover:bg-surface-muted'}`}
             >
               <div className="flex items-start justify-between gap-2">
                 <p className="text-sm font-medium text-text [overflow-wrap:anywhere]">{item.label}</p>
                 <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-[12px] text-text-muted">{CATEGORY_QUADRANT_LABELS[item.quadrant]}</span>
               </div>
-              <div className="mt-1 flex flex-wrap gap-x-3 text-[12px] text-text-muted">
+              <div className="mt-1 flex flex-wrap gap-x-3 text-[12px] tabular-nums text-text-muted">
                 <span>Ingresos: {currency(item.revenue)}</span>
                 <span>Margen: {formatPercent(item.marginPercent)}</span>
               </div>

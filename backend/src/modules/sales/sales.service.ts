@@ -2,12 +2,18 @@ import {
   ForbiddenException,
   HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '../../generated/prisma/client';
 import { ApiException } from '../../shared/api-exception';
 import { isWithinSalesHistory } from '../../shared/business-dates';
 import { PrismaService } from '../../shared/prisma.service';
+import {
+  domainChannel,
+  type DomainEventData,
+} from '../realtime/realtime.events';
 import type { AuthUser } from '../auth/auth.types';
 import type { CreateSaleInput, SaleListQuery } from './dto/sales.schemas';
 import type {
@@ -22,6 +28,7 @@ const saleSelect = {
   userId: true,
   occurredAt: true,
   total: true,
+  status: true,
   branch: { select: { id: true, name: true } },
   customer: { select: { id: true, name: true } },
   user: { select: { id: true, name: true } },
@@ -43,7 +50,12 @@ const maxTotal = new Prisma.Decimal('9999999999.99');
 
 @Injectable()
 export class SalesService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(SalesService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly events: EventEmitter2,
+  ) {}
 
   async list(
     actor: AuthUser,
@@ -115,7 +127,7 @@ export class SalesService {
       ? new Date(input.occurredAt)
       : undefined;
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const branch = await tx.branch.findUnique({
         where: { id: branchId },
         select: { isActive: true },
@@ -204,6 +216,7 @@ export class SalesService {
           userId: actor.id,
           occurredAt,
           total,
+          status: input.paymentMethod === 'TARJETA' ? 'PENDING_PAYMENT' : 'PAID',
           items: {
             create: input.items.map((item) => {
               const product = productsById.get(item.productId)!;
@@ -289,6 +302,33 @@ export class SalesService {
 
       return this.toResponse(sale);
     });
+
+    this.emitDomainEvent('sale.created', {
+      name: 'sale.created',
+      branchId: result.branchId,
+      payload: {
+        id: result.id,
+        status: result.status,
+        total: result.total,
+        branchName: result.branch?.name,
+        occurredAt: result.occurredAt,
+      },
+    });
+
+    return result;
+  }
+
+  private emitDomainEvent(
+    name: DomainEventData['name'],
+    data: DomainEventData,
+  ): void {
+    try {
+      this.events.emit(domainChannel(name), data);
+    } catch (error) {
+      this.logger.warn(
+        `Realtime broadcast failed for ${name}: ${(error as Error)?.message ?? error}`,
+      );
+    }
   }
 
   private resolveBranchId(
@@ -360,6 +400,7 @@ export class SalesService {
       userId: row.userId,
       occurredAt: row.occurredAt,
       total: row.total.toNumber(),
+      status: row.status,
       branch: row.branch,
       customer: row.customer,
       user: row.user,

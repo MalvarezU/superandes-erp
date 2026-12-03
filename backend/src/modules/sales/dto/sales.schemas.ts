@@ -35,6 +35,7 @@ export const createSaleSchema = z.object({
   customerId: positiveId.optional(),
   occurredAt: dateTime.optional(),
   total: z.number().nonnegative().optional(),
+  paymentMethod: z.enum(['EFECTIVO', 'TARJETA']).default('EFECTIVO'),
   items: z
     .array(
       z.strictObject({

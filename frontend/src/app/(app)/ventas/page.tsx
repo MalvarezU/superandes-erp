@@ -1,17 +1,20 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth/auth-context';
 import { ApiError } from '@/lib/api/errors';
 import { listBranches } from '@/lib/api/branches';
 import { listProducts } from '@/lib/api/products';
-import { listSales, createSale } from '@/lib/api/sales';
+import { listSales, createSale, cancelSale, getSale } from '@/lib/api/sales';
 import type { Branch, CartItem, Product, Sale } from '@/lib/types/api';
 import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Pagination } from '@/components/ui/Pagination';
+import { StatusBadge } from '@/components/ui/Badge';
+import { PaymentModal } from '@/components/ventas/PaymentModal';
 
 const PAGE_SIZE = 10;
 
@@ -19,8 +22,17 @@ function money(n: number) {
   return n.toLocaleString('es-CO');
 }
 
-export default function VentasPage() {
+function saleStatusBadge(status: Sale['status']) {
+  if (status === 'PAID') return <StatusBadge tone="success">Pagada</StatusBadge>;
+  if (status === 'PENDING_PAYMENT') return <StatusBadge tone="warning">Pendiente de pago</StatusBadge>;
+  return <StatusBadge tone="neutral">Anulada</StatusBadge>;
+}
+
+const PAYMENT_ROLES = ['CASHIER', 'MANAGER', 'ADMIN'] as const;
+
+function VentasPageInner() {
   const { user } = useAuth();
+  const searchParams = useSearchParams();
 
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchId, setBranchId] = useState<number | undefined>(undefined);
@@ -45,6 +57,11 @@ export default function VentasPage() {
   const [submitting, setSubmitting] = useState(false);
   const [saleError, setSaleError] = useState<string | null>(null);
   const [lastSale, setLastSale] = useState<Sale | null>(null);
+
+  const [paymentMethod, setPaymentMethod] = useState<'EFECTIVO' | 'TARJETA'>('EFECTIVO');
+  const [paymentModalSale, setPaymentModalSale] = useState<Sale | null>(null);
+
+  const canManagePayments = !!user && (PAYMENT_ROLES as readonly string[]).includes(user.role);
 
   // load branches
   useEffect(() => {
@@ -105,6 +122,24 @@ export default function VentasPage() {
     return () => clearTimeout(handle);
   }, [searchInput]);
 
+  // deep-link: abrir modal si ?cobro=<id>
+  useEffect(() => {
+    const cobro = searchParams.get('cobro');
+    if (!cobro) return;
+    const id = Number(cobro);
+    if (Number.isNaN(id)) return;
+    let cancelled = false;
+    getSale(id)
+      .then((sale) => {
+        if (cancelled) return;
+        setPaymentModalSale(sale);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams]);
+
   const total = useMemo(() => cart.reduce((acc, c) => acc + c.unitPrice * c.quantity, 0), [cart]);
 
   function addToCart(p: Product) {
@@ -137,9 +172,13 @@ export default function VentasPage() {
       const sale = await createSale({
         branchId,
         items: cart.map((c) => ({ productId: c.productId, quantity: c.quantity })),
+        paymentMethod,
       });
       setLastSale(sale);
       setCart([]);
+      if (paymentMethod === 'TARJETA') {
+        setPaymentModalSale(sale);
+      }
       await loadSales();
     } catch (err) {
       if (err instanceof ApiError) {
@@ -149,6 +188,17 @@ export default function VentasPage() {
       }
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleCancelSale(saleId: number) {
+    if (!window.confirm('¿Anular esta venta? El stock se repondrá.')) return;
+    try {
+      await cancelSale(saleId);
+      await loadSales();
+      if (paymentModalSale?.id === saleId) setPaymentModalSale(null);
+    } catch (err) {
+      setSaleError(err instanceof ApiError ? err.message : 'No se pudo anular la venta');
     }
   }
 
@@ -252,6 +302,32 @@ export default function VentasPage() {
             )}
           </div>
 
+          <fieldset className="border-t border-stone-200 pt-3">
+            <legend className="text-sm font-medium text-stone-700">Método de pago</legend>
+            <div className="mt-2 flex gap-2">
+              {(['EFECTIVO', 'TARJETA'] as const).map((m) => (
+                <label
+                  key={m}
+                  className={`flex flex-1 cursor-pointer items-center justify-center rounded-md border px-3 py-2 text-sm font-medium ${
+                    paymentMethod === m
+                      ? 'border-sky-600 bg-sky-50 text-sky-700'
+                      : 'border-stone-300 text-stone-700 hover:bg-stone-50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value={m}
+                    checked={paymentMethod === m}
+                    onChange={() => setPaymentMethod(m)}
+                    className="sr-only"
+                  />
+                  {m === 'EFECTIVO' ? 'Efectivo' : 'Tarjeta'}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
           <div className="flex items-center justify-between border-t border-stone-200 pt-3">
             <span className="text-sm font-medium text-stone-700">Total</span>
             <span className="text-lg font-semibold tabular-nums text-stone-900">{money(total)}</span>
@@ -264,7 +340,17 @@ export default function VentasPage() {
           )}
           {lastSale && (
             <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-              Venta #{lastSale.id} registrada. Total {money(lastSale.total)}.
+              Venta #{lastSale.id} registrada. Total {money(lastSale.total)}.{' '}
+              {saleStatusBadge(lastSale.status)}
+              {lastSale.status === 'PENDING_PAYMENT' && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentModalSale(lastSale)}
+                  className="ml-2 rounded-md bg-sky-700 px-2 py-1 text-xs font-medium text-white hover:bg-sky-800"
+                >
+                  Ir a cobrar
+                </button>
+              )}
             </div>
           )}
 
@@ -307,6 +393,7 @@ export default function VentasPage() {
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="text-sm font-semibold tabular-nums text-stone-900">{money(s.total)}</span>
+                        {saleStatusBadge(s.status)}
                         <span className="text-xs text-stone-500">{expanded === s.id ? 'Ocultar' : 'Ver detalle'}</span>
                       </div>
                     </button>
@@ -334,6 +421,24 @@ export default function VentasPage() {
                             ))}
                           </tbody>
                         </table>
+                        {s.status === 'PENDING_PAYMENT' && canManagePayments && (
+                          <div className="mt-3 flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setPaymentModalSale(s)}
+                              className="rounded-md bg-sky-700 px-3 py-2 text-xs font-medium text-white hover:bg-sky-800"
+                            >
+                              Cobrar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleCancelSale(s.id)}
+                              className="rounded-md px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50"
+                            >
+                              Anular
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
                   </li>
@@ -344,6 +449,28 @@ export default function VentasPage() {
           )}
         </div>
       </div>
+
+      {paymentModalSale && (
+        <PaymentModal
+          sale={paymentModalSale}
+          onClose={() => setPaymentModalSale(null)}
+          onPaid={(sale) => {
+            setPaymentModalSale(null);
+            void getSale(sale.id)
+              .then((fresh) => setLastSale(fresh))
+              .catch(() => setLastSale({ ...sale, status: 'PAID' }));
+            loadSales();
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+export default function VentasPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-stone-500">Cargando…</div>}>
+      <VentasPageInner />
+    </Suspense>
   );
 }

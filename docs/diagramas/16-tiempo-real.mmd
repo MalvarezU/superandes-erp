@@ -1,0 +1,45 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+sequenceDiagram
+  autonumber
+  actor CJ as Cajero
+  participant TB as Tablero
+  participant SVC as Service
+  participant DB as MariaDB
+  participant EV as EventEmitter2
+  participant RL as RealtimeListener
+  participant GW as Gateway /ops
+
+  TB->>GW: connect /ops con auth:{token}
+  GW->>GW: WsAuthenticator valida<br/>JWT
+  alt Token válido
+    GW->>GW: join branch:{branchId} o global<br/>rooms solo server-side
+    GW-->>TB: connect (En vivo)
+    TB->>SVC: GET /sales + /purchase-orders<br/>carga inicial REST
+    SVC->>DB: SELECT últimas 50
+    SVC-->>TB: 200 tarjetas iniciales
+  else Token ausente o inválido
+    GW->>TB: client.disconnect()
+    TB->>TB: ConnectionBadge<br/>Sin conexión
+  end
+  CJ->>SVC: Crear venta, cobrar,<br/>anular u operar orden
+  SVC->>DB: TX commit<br/>venta + stock + audit
+  alt Venta creada
+    SVC->>EV: events.emit(domain.sale.created)<br/>post-commit
+  else Cobro en efectivo o captura
+    SVC->>EV: events.emit(domain.sale.paid)<br/>post-commit
+  else Venta anulada
+    SVC->>EV: events.emit(domain.sale.cancelled)<br/>post-commit
+  else Orden de compra
+    SVC->>EV: events.emit(domain.purchase-order.*)<br/>post-commit
+  end
+  EV->>RL: @OnEvent(domain.*)<br/>handleDomainEvent
+  RL->>GW: broadcastToBranch(branchId)<br/>+ broadcastGlobal
+  GW->>TB: socket sale.* o purchase-order.*<br/>rooms branch:{branchId} y global
+  TB->>TB: applyRealtimeEvent<br/>card aparece o cambia columna
+  alt Se cae el socket
+    TB->>GW: reconexión automática<br/>con auth:{token}
+    TB->>SVC: GET /sales + /purchase-orders<br/>re-sync REST silencioso
+    SVC->>DB: SELECT últimas 50
+    SVC-->>TB: 200 listas
+    TB->>TB: mergeBoardCards<br/>mezcla sin duplicados
+  end

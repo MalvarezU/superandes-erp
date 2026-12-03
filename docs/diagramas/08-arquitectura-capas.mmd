@@ -1,0 +1,66 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+flowchart LR
+  subgraph PRESENTATION[1. Presentación]
+    C[Controllers]
+    HC[HealthController]
+    DTO[DTOs validados]
+    G[Guards JWT/RBAC]
+    S[Swagger]
+  end
+
+  subgraph APPLICATION[2. Aplicación]
+    SA[SalesService]
+    IA[InventoryService]
+    PSVC[PaymentsService]
+    KA[KpiService]
+    PA[PurchaseService]
+    AI[Orquestador de IA]
+  end
+
+  subgraph DOMAIN[3. Dominio]
+    E[Entidades y reglas]
+    R[Contratos de repositorio]
+    V[Value objects]
+  end
+
+  subgraph INFRASTRUCTURE[4. Infraestructura]
+    PR[Prisma repositories]
+    PP[PayPalClient]
+    DB[(MariaDB)]
+    PAYPAL[PayPal Sandbox]
+    LLM[DeepSeek API]
+    LOG[Auditoría y logs]
+  end
+
+  subgraph AI_LAYER[5. IA]
+    CH[Chatbot]
+    AG[Agentes]
+    TR[ToolRegistry]
+  end
+
+  subgraph REALTIME["Tiempo real (transversal)"]
+    RTG[RealtimeGateway]
+    RTL[RealtimeListener]
+  end
+
+  subgraph CROSS[6. Transversal]
+    TX[Transacciones]
+    OBS[Observabilidad]
+    ERR[Errores]
+  end
+
+  PRESENTATION --> APPLICATION
+  APPLICATION --> DOMAIN
+  APPLICATION --> INFRASTRUCTURE
+  AI_LAYER --> APPLICATION
+  AI_LAYER --> TR
+  TR --> APPLICATION
+  APPLICATION -.->|emitDomainEvent post-commit| RTL
+  RTL --> RTG
+  PSVC --> PP
+  INFRASTRUCTURE --> DOMAIN
+  CROSS -.-> PRESENTATION
+  CROSS -.-> APPLICATION
+  CROSS -.-> INFRASTRUCTURE
+  PR --> DB
+  LLM -.->|Sin acceso directo| DB

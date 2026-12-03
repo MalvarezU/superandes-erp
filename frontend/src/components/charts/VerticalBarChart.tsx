@@ -49,7 +49,7 @@ export default function VerticalBarChart({
   }
 
   return (
-    <div data-chart-visual style={{ width: '100%', height: 260 }}>
+    <div data-chart-visual className="min-w-0 tabular-nums" style={{ width: '100%', height: 260 }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
           data={data}
@@ -64,7 +64,7 @@ export default function VerticalBarChart({
           <Tooltip
             formatter={(value) => valueFormatter(Number(value))}
             cursor={{ fill: 'rgba(37,99,235,0.06)' }}
-            contentStyle={{ border: '1px solid #CBD5E1', borderRadius: 12, fontSize: 13 }}
+            contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: 12, fontSize: 13, color: '#1E293B' }}
           />
           <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={56} isAnimationActive={false}>
             {data.map((entry, index) => (

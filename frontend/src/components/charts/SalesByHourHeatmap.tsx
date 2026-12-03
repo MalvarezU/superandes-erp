@@ -101,7 +101,7 @@ export default function SalesByHourHeatmap({ data }: Props) {
           <p className="text-sm font-semibold text-text">{detail.label}</p>
           <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-text-muted">
             <span className="tabular-nums">{currency(detail.total)}</span>
-            <span>{detail.salesCount} {detail.salesCount === 1 ? 'venta' : 'ventas'}</span>
+            <span className="tabular-nums">{detail.salesCount} {detail.salesCount === 1 ? 'venta' : 'ventas'}</span>
           </p>
         </div>
         <p className="max-w-72 text-xs leading-5 text-text-muted">La intensidad es relativa al bloque con mayores ventas del periodo.</p>

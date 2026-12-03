@@ -1,0 +1,55 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+sequenceDiagram
+  autonumber
+  actor U as Usuario
+  participant C as Controller
+  participant S as SalesService
+  participant D as Dominio
+  participant P as Prisma
+  participant DB as MariaDB
+  participant PS as PaymentsService
+  participant PP as PayPal
+
+  U->>C: POST /sales + JWT
+  C->>C: Validar DTO y permisos
+  C->>S: createSale(command)
+  S->>P: $transaction
+  S->>D: Validar reglas de venta
+  S->>P: Consultar stock
+  P->>DB: SELECT inventory
+  DB-->>P: Stock disponible
+  S->>D: Calcular total en servidor
+  S->>P: Insertar venta e ítems
+  S->>P: Descontar inventario
+  S->>P: Registrar movimiento
+  Note over S,P: La auditoría se escribe por el servicio<br/>dentro de la misma transacción
+  S->>P: Insertar audit_log
+  P->>DB: COMMIT
+  DB-->>P: OK
+  P-->>S: Venta creada
+  S-->>C: Resultado
+  C-->>U: 201 Created (PAID o PENDING_PAYMENT)
+  alt TARJETA: venta PENDING_PAYMENT
+    U->>C: POST /sales/:id/payments/order
+    C->>PS: createOrder(actor, saleId)
+    PS->>P: Consultar venta PENDING_PAYMENT
+    PS->>PP: POST /v2/checkout/orders
+    PP-->>PS: orderId + approvalUrl
+    PS->>P: Insertar Payment CREATED
+    PS-->>C: approvalUrl
+    C-->>U: 201 approvalUrl
+    U->>PP: Aprobar en sandbox
+    U->>C: POST /sales/:id/payments/capture
+    C->>PS: capture(actor, saleId)
+    PS->>PP: POST /orders/:id/capture
+    alt COMPLETED y monto igual al total
+      PS->>P: TX Payment CAPTURED + Sale PAID + audit_log
+      P->>DB: COMMIT
+      PS-->>C: Pago capturado
+      C-->>U: 200 PAID
+    else Fallo o monto distinto
+      PS->>P: Payment FAILED
+      PS-->>C: 422 PASARELA_ERROR
+      C-->>U: Error, sigue PENDING_PAYMENT
+    end
+  end

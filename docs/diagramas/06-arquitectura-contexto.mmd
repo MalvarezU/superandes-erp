@@ -1,0 +1,22 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+flowchart LR
+  U[Usuario] --> FE[Next.js]
+  FE -->|HTTPS + JWT| API[NestJS]
+
+  subgraph SERVIDOR[Backend NestJS]
+    API --> AUTH[Autenticación y RBAC]
+    API --> BIZ[Módulos: ventas, compras e inventario]
+    API --> KPI[Módulo único de KPI]
+    API --> AI[Módulo de IA]
+    API --> PAY[PaymentsService]
+    AI -->|Tools validadas| BIZ
+    BIZ --> ORM[Prisma Client]
+    KPI --> ORM
+    PAY --> ORM
+    RT[RealtimeGateway /ops]
+  end
+
+  ORM --> DB[(MariaDB)]
+  AI <-->|Prompts y JSON| LLM[DeepSeek API]
+  PAY <-->|Orden y captura HTTPS| PAYPAL[PayPal Sandbox]
+  RT -->|WebSocket /ops| FE

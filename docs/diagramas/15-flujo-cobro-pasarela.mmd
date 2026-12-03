@@ -1,0 +1,60 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+sequenceDiagram
+  autonumber
+  actor CJ as Cajero
+  participant PM as PaymentModal
+  participant C as Controller
+  participant PS as PaymentsService
+  participant PP as PayPal sandbox
+  participant DB as MariaDB
+
+  CJ->>PM: Abrir cobro de venta PENDING_PAYMENT
+  alt EFECTIVO
+    PM->>C: POST /sales/:id/payments/cash + JWT
+    C->>PS: cash(actor, saleId)
+    PS->>DB: TX Sale PAID + audit PAYMENT_CASH
+    PS-->>C: 200 PAID
+    C-->>PM: Venta liquidada
+    PS->>PS: emitDomainEvent sale.paid<br/>post-commit
+  else TARJETA (PayPal)
+    PM->>C: POST /sales/:id/payments/order + JWT
+    C->>PS: createOrder(actor, saleId)
+    PS->>DB: SELECT sale + payment
+    alt Sin credenciales PayPal
+      PS-->>C: 503<br/>PASARELA_NO_CONFIGURADA
+      C-->>PM: Error de pasarela
+    else Venta válida
+      PS->>PP: POST /v1/oauth2/token (Basic)
+      PP-->>PS: access_token
+      PS->>PP: POST /v2/checkout/orders (CAPTURE, SALE-id, monto)
+      PP-->>PS: orderId + approvalUrl
+      PS->>DB: INSERT Payment CREATED
+      PS-->>C: 201 approvalUrl
+      C-->>PM: approvalUrl
+      PM->>CJ: Abrir approvalUrl en pestaña nueva
+      CJ->>PP: Aprobar en sandbox
+      alt Aprueba
+        PM->>C: POST /sales/:id/payments/capture
+        C->>PS: capture(actor, saleId)
+        alt Ya CAPTURED
+          PS-->>C: 200 idempotente sin recapturar
+        else Pendiente
+          PS->>PP: POST /orders/:id/capture
+          alt COMPLETED y monto igual al total
+            PS->>DB: TX Payment CAPTURED + Sale PAID + audit PAYMENT_CAPTURED
+            PS-->>C: 200 PAID
+          else Error o monto distinto
+            PS->>DB: Payment FAILED (reintentable)
+            PS-->>C: 422 PASARELA_ERROR
+          end
+        end
+        C-->>PM: Resultado del cobro
+      else Cancela en PayPal o anula
+        PM->>C: PATCH /sales/:id/cancel
+        C->>PS: cancel(actor, saleId)
+        PS->>DB: TX Sale CANCELLED + reponer stock + Payment CANCELLED + audit SALE_CANCELLED
+        PS-->>C: 200 CANCELLED
+        C-->>PM: Venta anulada
+      end
+    end
+  end

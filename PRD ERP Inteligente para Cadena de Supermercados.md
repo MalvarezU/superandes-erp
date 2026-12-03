@@ -98,17 +98,18 @@ No se trata solo de digitalizar formularios. El valor está en que una acción o
 1. Autenticación básica con roles.
 2. CRUD de productos, categorías, sucursales y proveedores.
 3. Inventario por sucursal.
-4. Proceso de **venta** con descuento automático de stock.
+4. Proceso de **venta** con descuento automático de stock y cobro (efectivo o tarjeta).
 5. Proceso de **compra y reabastecimiento**: orden, recepción y actualización de stock.
 6. Dashboard con 8 KPI, 3 o más gráficos y filtros.
 7. Chatbot con *tool calling* sobre funciones de negocio.
 8. Dos agentes de IA con bitácora de ejecuciones.
 9. Reporte exportable en CSV.
-10. Validaciones, manejo de errores y pruebas básicas.
+10. Pasarela de pago simulada (PayPal Sandbox) con captura verificada en el backend.
+11. Validaciones, manejo de errores y pruebas básicas.
 
 ### 5.2 Fuera del alcance
 
-Facturación electrónica real, pasarelas de pago, integración con POS físico, contabilidad completa, nómina, modelos de ML entrenados, app móvil nativa, recepciones parciales de compra y cualquier dato real de clientes o empleados.
+Facturación electrónica real, integración con POS físico, contabilidad completa, nómina, modelos de ML entrenados, app móvil nativa, recepciones parciales de compra y cualquier dato real de clientes o empleados. (La pasarela de pago se incluye de forma simulada con PayPal Sandbox; no se integra con proveedores reales.)
 
 ### 5.3 Supuestos
 
@@ -228,6 +229,9 @@ El benchmark no pretende copiar un ERP comercial. Sirve para mostrar qué cubre 
 | RF-20 | Trazabilidad | Bitácora de operaciones críticas y de cada ejecución de agente | Alta |
 | RF-21 | Reportes | Exportar CSV de inventario crítico y ventas | Media |
 | RF-22 | Datos | Seed con datos ficticios coherentes de al menos 3 meses | Alta |
+| RF-23 | Pagos | Cobro de venta con efectivo (inmediato) o tarjeta (pasarela PayPal Sandbox) con orden, aprobación y captura verificadas en el backend | Alta |
+| RF-24 | Pagos | Anulación de venta pendiente de pago con reposición de stock y registro de auditoría | Media |
+| RF-25 | Tiempo real | Tablero en vivo (ventas y compras) con WebSockets autenticados por JWT, rooms por sucursal y re-sincronización REST tras reconexión | Media |
 
 ## 8. Requerimientos no funcionales
 
@@ -276,18 +280,35 @@ flowchart LR
     M[Mostrar stock disponible]
   end
 
+  subgraph COBRO[Cobro]
+    N{¿Método de pago?}
+    O([Venta PAID: efectivo])
+    P[Crear orden PayPal]
+    Q[Aprobar en PayPal sandbox]
+    R[Capturar y verificar monto]
+    S([Venta PAID: tarjeta])
+    T[Cancelar y reponer stock]
+    U([Venta CANCELLED])
+  end
+
   D --> E
   E -- No --> L
   L --> C
   E -- Sí --> F
   F -- No --> M
   M --> C
-  F -- Sí --> G --> H --> I --> J --> K
+  F -- Sí --> G --> H --> I --> J --> K --> N
+  N -- Efectivo --> O
+  N -- Tarjeta --> P --> Q
+  Q -- Aprueba --> R --> S
+  Q -- Cancela --> T --> U
+  R -- Falla --> P
 
   NOTE[Anotación técnica: NestJS + Prisma + MariaDB] -.-> H
+  NOTE2[Anotación técnica: PaymentsService + PayPal sandbox] -.-> P
 ```
 
-**Invariante:** si falta stock en cualquiera de los ítems, no se guarda nada y el cajero ajusta la cantidad (RN-01 a RN-04 y RN-18).
+**Invariante:** si falta stock en cualquiera de los ítems, no se guarda nada y el cajero ajusta la cantidad (RN-01 a RN-04 y RN-18). El cobro ramifica tras registrar la venta: EFECTIVO liquida PAID de inmediato; TARJETA deja la venta PENDING_PAYMENT y solo pasa a PAID tras capturar y verificar el monto en PayPal (cancelar repone el stock y deja CANCELLED).
 
 ### 9.2 Recomendación consolidada de reabastecimiento
 
@@ -429,6 +450,47 @@ stateDiagram-v2
 
 **Transiciones prohibidas:** Recibida → Pendiente/Enviada, Cancelada → cualquier estado y segunda recepción de una orden Recibida. El MVP no admite recepciones parciales.
 
+### 9.6 Proceso de pago de una venta
+
+La venta se registra con total calculado en el backend y stock descontado en la misma transacción. El cobro se formaliza después, según el método elegido por el cajero:
+
+- **EFECTIVO**: la venta queda en estado `PAID` de inmediato y se registra en la bitácora.
+- **TARJETA**: la venta queda en `PENDING_PAYMENT`; el cajero inicia un cobro con la pasarela simulada (PayPal Sandbox) que crea una orden por el total del backend, el comprador aprueba en el entorno Sandbox y el backend captura y verifica monto, moneda e identificador antes de marcarla `PAID`.
+
+Máquina de estados de la venta: `PENDING_PAYMENT → PAID` (captura verificada o cobro en efectivo) o `CANCELLED` (anulación con reposición de stock); ver `docs/diagramas/17-estados-venta-pago.png`.
+
+Máquina de estados del pago (MVP): `CREATED → CAPTURED`. Tras la aprobación del comprador en PayPal Sandbox y la verificación de monto y moneda contra `Sale.total`, el backend escribe `CAPTURED` directamente; con fallo de la pasarela o inconsistencia de monto queda `FAILED`, y con la anulación de la venta, `CANCELLED`. El enum del modelo conserva `APPROVED` como estado futuro (flujo de aprobación explícita), pero el MVP no lo escribe.
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+stateDiagram-v2
+  direction LR
+
+  state "Venta (Sale.status)" as VENTA {
+    state "CANCELLED" as V_CANCELLED
+    [*] --> PAID: cobro en efectivo (default)
+    [*] --> PENDING_PAYMENT: cobro con tarjeta
+    PENDING_PAYMENT --> PAID: captura verificada (tarjeta) o cobro en efectivo
+    PENDING_PAYMENT --> V_CANCELLED: anulación (repone stock)
+  }
+
+  state "Pago (Payment.status)" as PAGO {
+    state "CANCELLED" as P_CANCELLED
+    [*] --> CREATED
+    CREATED --> CAPTURED: captura COMPLETED, monto y moneda verificados
+    CREATED --> FAILED: fallo de pasarela o monto distinto
+    CREATED --> P_CANCELLED: anulación de la venta
+  }
+
+  note right of VENTA
+    El MVP pasa de CREATED a CAPTURED tras la
+    aprobación del comprador en PayPal Sandbox.
+    APPROVED queda como estado futuro del modelo.
+  end note
+```
+
+**Reglas:** el monto capturado se toma siempre de `Sale.total` en la base de datos, nunca del frontend; una venta admite una sola captura (idempotencia); no se almacenan datos de tarjeta; el cajero solo opera ventas de su sucursal.
+
 ## 10. Dashboard y KPI
 
 | # | KPI | Fórmula | Periodo | Fuente |
@@ -450,10 +512,10 @@ stateDiagram-v2
 
 ## 11. Priorización (MoSCoW)
 
-- **Must:** CRUD de productos; venta atómica; compra y recepción; 8 KPI; dashboard con al menos 3 gráficos; chatbot con tools; 2 agentes; cadena consolidada; bitácora; README; seed; informe; pruebas críticas.
+- **Must:** CRUD de productos; venta atómica; compra y recepción; cobro con efectivo o tarjeta (pasarela simulada PayPal) con captura verificada; tablero en vivo con WebSockets; 8 KPI; dashboard con al menos 3 gráficos; chatbot con tools; 2 agentes; cadena consolidada; bitácora; README; seed; informe; pruebas críticas.
 - **Should:** filtros completos; exportación CSV; roles diferenciados; modo degradado de IA; interpretación automática del dashboard.
 - **Could:** exportación PDF del dashboard; Docker Compose; despliegue en la nube; caché de consultas.
-- **Won't:** facturación real; pagos; POS físico; ML entrenado; app móvil; contabilidad completa.
+- **Won't:** facturación real; POS físico; ML entrenado; app móvil; contabilidad completa. (Los pagos se incluyen de forma simulada con PayPal Sandbox; no se integra con proveedores reales.)
 
 ## 12. Hoja de ruta post-MVP
 
@@ -618,13 +680,18 @@ flowchart LR
     API --> BIZ[Módulos: ventas, compras e inventario]
     API --> KPI[Módulo único de KPI]
     API --> AI[Módulo de IA]
+    API --> PAY[PaymentsService]
     AI -->|Tools validadas| BIZ
     BIZ --> ORM[Prisma Client]
     KPI --> ORM
+    PAY --> ORM
+    RT[RealtimeGateway /ops]
   end
 
   ORM --> DB[(MariaDB)]
-  AI <-->|Prompts y JSON| LLM[DeepSeek API, tentativo]
+  AI <-->|Prompts y JSON| LLM[DeepSeek API]
+  PAY <-->|Orden y captura HTTPS| PAYPAL[PayPal Sandbox]
+  RT -->|WebSocket /ops| FE
 ```
 
 **Lectura:** el navegador habla solo con NestJS; NestJS coordina negocio, KPI e IA; Prisma es la única puerta tipada a MariaDB.
@@ -639,24 +706,32 @@ flowchart LR
   U[Usuario] --> API[NestJS]
 
   subgraph EXT[Servicio externo]
-    LLM[DeepSeek API, tentativo]
+    LLM[DeepSeek API]
+    PAYPAL[PayPal Sandbox]
   end
 
   subgraph BACKEND[Backend confiable]
     API --> AUTH[Validar JWT, rol y sucursal]
     AUTH --> AI[Orquestador de IA]
     AUTH --> SVC[Servicios transaccionales]
+    AUTH --> PAY[PaymentsService]
+    AUTH --> WS[Handshake WS: auth.token validado, rooms solo server-side]
     AI <-->|Prompts / tool calls| LLM
     AI --> ALLOW[Allowlist de tools]
     ALLOW --> SVC
     AI --> VALID[Validar JSON y cifras]
     VALID --> HUMAN[Aprobación humana]
     HUMAN --> SVC
+    PAY --> MONT[Verificar monto contra Sale.total en BD, nunca del frontend]
+    MONT --> SVC
     SVC --> ORM[Prisma Client]
     ORM --> DB[(MariaDB)]
   end
 
+  PAY <-->|Orden y captura| PAYPAL
+
   NOTE[Sin credenciales ni acceso directo a BD] -.-> LLM
+  NOTE2[PayPal: sin credenciales ni acceso a BD] -.-> PAYPAL
 ```
 
 **Controles visibles**
@@ -666,15 +741,20 @@ flowchart LR
 3. El LLM no recibe credenciales ni ejecuta SQL.
 4. Toda escritura pasa por servicios transaccionales.
 5. Toda recomendación se valida y requiere aprobación humana.
+6. El monto capturado se verifica contra `Sale.total` en la base de datos, nunca del frontend.
+7. El handshake de WebSocket valida `auth.token` y las rooms se asignan solo en el servidor.
+8. PayPal Sandbox no recibe credenciales de la aplicación ni acceso a la base de datos.
 
 ### 16.3.3 Arquitectura por capas del backend
 
 Esta vista detalla las capas internas de NestJS y la dirección de las dependencias. Las flechas indican “usa”; ninguna flecha va de infraestructura hacia dominio.
 
 ```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
 flowchart LR
   subgraph PRESENTATION[1. Presentación]
     C[Controllers]
+    HC[HealthController]
     DTO[DTOs validados]
     G[Guards JWT/RBAC]
     S[Swagger]
@@ -683,6 +763,7 @@ flowchart LR
   subgraph APPLICATION[2. Aplicación]
     SA[SalesService]
     IA[InventoryService]
+    PSVC[PaymentsService]
     KA[KpiService]
     PA[PurchaseService]
     AI[Orquestador de IA]
@@ -696,8 +777,10 @@ flowchart LR
 
   subgraph INFRASTRUCTURE[4. Infraestructura]
     PR[Prisma repositories]
+    PP[PayPalClient]
     DB[(MariaDB)]
-    LLM[DeepSeek API, tentativo]
+    PAYPAL[PayPal Sandbox]
+    LLM[DeepSeek API]
     LOG[Auditoría y logs]
   end
 
@@ -705,6 +788,11 @@ flowchart LR
     CH[Chatbot]
     AG[Agentes]
     TR[ToolRegistry]
+  end
+
+  subgraph REALTIME["Tiempo real (transversal)"]
+    RTG[RealtimeGateway]
+    RTL[RealtimeListener]
   end
 
   subgraph CROSS[6. Transversal]
@@ -719,6 +807,9 @@ flowchart LR
   AI_LAYER --> APPLICATION
   AI_LAYER --> TR
   TR --> APPLICATION
+  APPLICATION -.->|emitDomainEvent post-commit| RTL
+  RTL --> RTG
+  PSVC --> PP
   INFRASTRUCTURE --> DOMAIN
   CROSS -.-> PRESENTATION
   CROSS -.-> APPLICATION
@@ -734,6 +825,7 @@ flowchart LR
 Esta secuencia muestra cómo las capas colaboran sin que la IA participe en la escritura.
 
 ```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
 sequenceDiagram
   autonumber
   actor U as Usuario
@@ -742,7 +834,8 @@ sequenceDiagram
   participant D as Dominio
   participant P as Prisma
   participant DB as MariaDB
-  participant A as AuditLogger
+  participant PS as PaymentsService
+  participant PP as PayPal
 
   U->>C: POST /sales + JWT
   C->>C: Validar DTO y permisos
@@ -756,49 +849,211 @@ sequenceDiagram
   S->>P: Insertar venta e ítems
   S->>P: Descontar inventario
   S->>P: Registrar movimiento
-  S->>A: Registrar auditoría
-  A->>P: Insertar audit_log
+  Note over S,P: La auditoría se escribe por el servicio<br/>dentro de la misma transacción
+  S->>P: Insertar audit_log
   P->>DB: COMMIT
   DB-->>P: OK
   P-->>S: Venta creada
   S-->>C: Resultado
-  C-->>U: 201 Created
+  C-->>U: 201 Created (PAID o PENDING_PAYMENT)
+  alt TARJETA: venta PENDING_PAYMENT
+    U->>C: POST /sales/:id/payments/order
+    C->>PS: createOrder(actor, saleId)
+    PS->>P: Consultar venta PENDING_PAYMENT
+    PS->>PP: POST /v2/checkout/orders
+    PP-->>PS: orderId + approvalUrl
+    PS->>P: Insertar Payment CREATED
+    PS-->>C: approvalUrl
+    C-->>U: 201 approvalUrl
+    U->>PP: Aprobar en sandbox
+    U->>C: POST /sales/:id/payments/capture
+    C->>PS: capture(actor, saleId)
+    PS->>PP: POST /orders/:id/capture
+    alt COMPLETED y monto igual al total
+      PS->>P: TX Payment CAPTURED + Sale PAID + audit_log
+      P->>DB: COMMIT
+      PS-->>C: Pago capturado
+      C-->>U: 200 PAID
+    else Fallo o monto distinto
+      PS->>P: Payment FAILED
+      PS-->>C: 422 PASARELA_ERROR
+      C-->>U: Error, sigue PENDING_PAYMENT
+    end
+  end
 ```
 
-**Lectura:** si falla stock, total, inventario o auditoría, toda la transacción se revierte.
+**Lectura:** si falla stock, total, inventario o auditoría, toda la transacción se revierte. El cobro con tarjeta corre en una segunda transacción (Payment CAPTURED + Sale PAID + audit_log, idempotente si ya fue capturado); si la captura falla, el Payment queda FAILED y la venta sigue PENDING_PAYMENT hasta reintentar o cancelar.
 
 ### 16.3.5 Mapa de dependencias entre módulos NestJS
 
 Los módulos de negocio dependen de `shared` y de contratos, pero no entre sí de forma circular.
 
 ```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
 flowchart TB
-  subgraph MODULES[Módulos de negocio]
+  subgraph MODULES[Módulos NestJS de negocio]
     AU[Auth]
+    BR[Branches]
+    CA[Categories]
     PR[Products]
+    SU[Suppliers]
     IN[Inventory]
     SA[Sales]
-    PU[Purchases]
+    PY[Payments]
+    PU[PurchaseOrders]
     KP[KPIs]
+    RE[Reports]
+    AUD[Audit]
+    HE[Health]
   end
+  RT[Realtime]
   AI[AI]
   SH[Shared: auth, config, prisma, errors]
+  EXT[[PayPal sandbox]]
+  LEG["Flecha sólida: import NestJS<br/>Flecha punteada: dependencia de datos vía Prisma o eventos"]
   MODULES --> SH
+  PY --> AU
   AI --> SH
-  SA --> IN
-  SA --> PR
-  PU --> PR
-  PU --> IN
-  KP --> SA
-  KP --> PU
-  KP --> IN
-  AI --> SA
-  AI --> PU
-  AI --> IN
   AI --> KP
+  AI --> PU
+  SA -.-> IN
+  SA -.-> PR
+  PU -.-> PR
+  PU -.-> IN
+  KP -.-> SA
+  KP -.-> PU
+  KP -.-> IN
+  AI -.-> SA
+  AI -.-> IN
+  PY -.-> EXT
+  MODULES -.->|"eventos domain.* (RT escucha con @OnEvent, sin import)"| RT
 ```
 
-**Regla:** `AI` consume casos de uso de negocio; los módulos de negocio no dependen de `AI`.
+**Regla:** `AI` consume casos de uso de negocio; los módulos de negocio no dependen de `AI`. `Payments` opera sobre ventas vía Prisma (Shared), exige el permiso `managePayments` (Auth) y sale a PayPal; ningún módulo depende de `Payments`.
+
+### 16.3.6 Flujo de cobro con pasarela
+
+El cobro con tarjeta corre sobre una venta ya creada en `PENDING_PAYMENT`. El PaymentModal pide la orden, abre el approvalUrl de PayPal sandbox y luego confirma la captura; el backend verifica monto y moneda antes de pasar a PAID. La venta también puede liquidarse en efectivo o anularse (repone stock).
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+sequenceDiagram
+  autonumber
+  actor CJ as Cajero
+  participant PM as PaymentModal
+  participant C as Controller
+  participant PS as PaymentsService
+  participant PP as PayPal sandbox
+  participant DB as MariaDB
+
+  CJ->>PM: Abrir cobro de venta PENDING_PAYMENT
+  alt EFECTIVO
+    PM->>C: POST /sales/:id/payments/cash + JWT
+    C->>PS: cash(actor, saleId)
+    PS->>DB: TX Sale PAID + audit PAYMENT_CASH
+    PS-->>C: 200 PAID
+    C-->>PM: Venta liquidada
+    PS->>PS: emitDomainEvent sale.paid<br/>post-commit
+  else TARJETA (PayPal)
+    PM->>C: POST /sales/:id/payments/order + JWT
+    C->>PS: createOrder(actor, saleId)
+    PS->>DB: SELECT sale + payment
+    alt Sin credenciales PayPal
+      PS-->>C: 503<br/>PASARELA_NO_CONFIGURADA
+      C-->>PM: Error de pasarela
+    else Venta válida
+      PS->>PP: POST /v1/oauth2/token (Basic)
+      PP-->>PS: access_token
+      PS->>PP: POST /v2/checkout/orders (CAPTURE, SALE-id, monto)
+      PP-->>PS: orderId + approvalUrl
+      PS->>DB: INSERT Payment CREATED
+      PS-->>C: 201 approvalUrl
+      C-->>PM: approvalUrl
+      PM->>CJ: Abrir approvalUrl en pestaña nueva
+      CJ->>PP: Aprobar en sandbox
+      alt Aprueba
+        PM->>C: POST /sales/:id/payments/capture
+        C->>PS: capture(actor, saleId)
+        alt Ya CAPTURED
+          PS-->>C: 200 idempotente sin recapturar
+        else Pendiente
+          PS->>PP: POST /orders/:id/capture
+          alt COMPLETED y monto igual al total
+            PS->>DB: TX Payment CAPTURED + Sale PAID + audit PAYMENT_CAPTURED
+            PS-->>C: 200 PAID
+          else Error o monto distinto
+            PS->>DB: Payment FAILED (reintentable)
+            PS-->>C: 422 PASARELA_ERROR
+          end
+        end
+        C-->>PM: Resultado del cobro
+      else Cancela en PayPal o anula
+        PM->>C: PATCH /sales/:id/cancel
+        C->>PS: cancel(actor, saleId)
+        PS->>DB: TX Sale CANCELLED + reponer stock + Payment CANCELLED + audit SALE_CANCELLED
+        PS-->>C: 200 CANCELLED
+        C-->>PM: Venta anulada
+      end
+    end
+  end
+```
+
+**Lectura:** la captura es idempotente (un pago ya CAPTURED se retorna sin volver a llamar a PayPal); un FAILED permite crear una orden nueva; cancelar repone el inventario con movimientos `ADJUSTMENT` y deja la venta en CANCELLED.
+
+### 16.3.7 Flujos en tiempo real
+
+El Tablero en vivo muestra ventas y órdenes de compra a medida que ocurren, sin recargar la página. El frontend abre un socket del namespace `/ops` con el JWT (`auth: { token }`); el backend valida el handshake, asigna rooms solo en el servidor (`branch:{branchId}` o `global`) y emite cada cambio después del commit. Al reconectar, el Tablero re-sincroniza por REST y mezcla sin duplicados.
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+sequenceDiagram
+  autonumber
+  actor CJ as Cajero
+  participant TB as Tablero
+  participant SVC as Service
+  participant DB as MariaDB
+  participant EV as EventEmitter2
+  participant RL as RealtimeListener
+  participant GW as Gateway /ops
+
+  TB->>GW: connect /ops con auth:{token}
+  GW->>GW: WsAuthenticator valida<br/>JWT
+  alt Token válido
+    GW->>GW: join branch:{branchId} o global<br/>rooms solo server-side
+    GW-->>TB: connect (En vivo)
+    TB->>SVC: GET /sales + /purchase-orders<br/>carga inicial REST
+    SVC->>DB: SELECT últimas 50
+    SVC-->>TB: 200 tarjetas iniciales
+  else Token ausente o inválido
+    GW->>TB: client.disconnect()
+    TB->>TB: ConnectionBadge<br/>Sin conexión
+  end
+  CJ->>SVC: Crear venta, cobrar,<br/>anular u operar orden
+  SVC->>DB: TX commit<br/>venta + stock + audit
+  alt Venta creada
+    SVC->>EV: events.emit(domain.sale.created)<br/>post-commit
+  else Cobro en efectivo o captura
+    SVC->>EV: events.emit(domain.sale.paid)<br/>post-commit
+  else Venta anulada
+    SVC->>EV: events.emit(domain.sale.cancelled)<br/>post-commit
+  else Orden de compra
+    SVC->>EV: events.emit(domain.purchase-order.*)<br/>post-commit
+  end
+  EV->>RL: @OnEvent(domain.*)<br/>handleDomainEvent
+  RL->>GW: broadcastToBranch(branchId)<br/>+ broadcastGlobal
+  GW->>TB: socket sale.* o purchase-order.*<br/>rooms branch:{branchId} y global
+  TB->>TB: applyRealtimeEvent<br/>card aparece o cambia columna
+  alt Se cae el socket
+    TB->>GW: reconexión automática<br/>con auth:{token}
+    TB->>SVC: GET /sales + /purchase-orders<br/>re-sync REST silencioso
+    SVC->>DB: SELECT últimas 50
+    SVC-->>TB: 200 listas
+    TB->>TB: mergeBoardCards<br/>mezcla sin duplicados
+  end
+```
+
+**Lectura:** cada `Service` emite después del `$transaction` mediante `emitDomainEvent` que llama a `this.events.emit(domainChannel(name), data)` (`sales.service.ts` crea `sale.created`; `payments.service.ts` captura/efectivo `sale.paid` y anula `sale.cancelled`; `purchase-orders.service.ts` crea `purchase-order.created`, envía `purchase-order.sent`, recibe `purchase-order.received` o anula `purchase-order.cancelled`; `realtime.events.ts` define `domainChannel` con prefijo `domain.`, `branchRoom` y `GLOBAL_ROOM`). `RealtimeListener.handleDomainEvent` (`@OnEvent('domain.*')` en `realtime.listener.ts`) reenvía a `broadcastToBranch(branchId)` más `broadcastGlobal`; `RealtimeGateway` (`realtime.gateway.ts`, namespace `/ops`) valida el handshake con `WsAuthenticator` sobre `auth.token` y hace `client.disconnect()` sin usuario válido, con rooms solo server-side. El Tablero (`tablero/page.tsx`) carga `listSales` más `listPurchaseOrders`, se suscribe con `useRealtimeEvent` (`RealtimeProvider.tsx`, `io(url/ops, { auth: { token }, reconnection: true })`), aplica `applyRealtimeEvent` para que la tarjeta aparezca o cambie de columna, re-sincroniza en silencio con `load({ silent: true })` al reconectar y mezcla con `mergeBoardCards` (`board.ts` con `toBoardCard`); `ConnectionBadge` muestra En vivo, Reconectando o Sin conexión.
+
 
 ### 16.4 Estructura del repositorio
 
@@ -826,8 +1081,10 @@ superandes-erp/
 │   │   │   ├── products/
 │   │   │   ├── inventory/
 │   │   │   ├── sales/
+│   │   │   ├── payments/
 │   │   │   ├── purchases/
 │   │   │   ├── kpis/
+│   │   │   ├── reports/
 │   │   │   ├── ai/
 │   │   │   └── audit/
 │   │   └── shared/
@@ -1094,6 +1351,7 @@ erDiagram
   PRODUCTS ||--o{ SALE_ITEMS : aparece_en
   CUSTOMERS o|--o{ SALES : cliente_opcional
   SALES ||--o{ SALE_ITEMS : contiene
+  SALES ||--o| PAYMENTS : liquida
 
   USERS {
     int id PK
@@ -1103,6 +1361,11 @@ erDiagram
   BRANCHES {
     int id PK
     string nombre
+  }
+  CUSTOMERS {
+    int id PK
+    string nombre
+    string email UK
   }
   CATEGORIES {
     int id PK
@@ -1129,6 +1392,17 @@ erDiagram
     int user_id FK
     datetime fecha
     decimal total
+    string estado "PENDING_PAYMENT|PAID|CANCELLED"
+  }
+  PAYMENTS {
+    int id PK
+    int sale_id UK
+    string proveedor
+    string orden_externa
+    string captura
+    decimal monto
+    string moneda
+    string estado "CREATED|APPROVED|CAPTURED|FAILED|CANCELLED"
   }
   SALE_ITEMS {
     int id PK
@@ -1155,6 +1429,7 @@ erDiagram
   USERS ||--o{ AUDIT_LOG : genera
   USERS ||--o{ AGENT_RUNS : ejecuta
   USERS ||--o{ CHAT_LOGS : consulta
+  USERS ||--o{ AI_USAGE : registra
 
   SUPPLIERS {
     int id PK
@@ -1183,6 +1458,7 @@ erDiagram
     int branch_id FK
     string tipo
     int cantidad
+    string referencia "opcional"
     datetime fecha
     int user_id FK
   }
@@ -1191,6 +1467,8 @@ erDiagram
     int user_id FK
     string accion
     string entidad
+    int entity_id "opcional"
+    json detalle
     datetime fecha
   }
   AGENT_RUNS {
@@ -1207,6 +1485,17 @@ erDiagram
     string estado
     int tokens
     int latencia_ms
+    datetime fecha
+  }
+  AI_USAGE {
+    int id PK
+    int user_id FK "opcional"
+    string feature
+    string model
+    int prompt_tokens
+    int completion_tokens
+    int total_tokens
+    decimal cost_usd
     datetime fecha
   }
 ```
@@ -1343,6 +1632,7 @@ Los usuarios del seed usan contraseñas de ejemplo documentadas en el README, po
 - Control de acceso por rol y alcance de sucursal en el backend.
 - Tools de IA de solo lectura y con parámetros validados.
 - Rate limiting básico para login, chatbot y agentes.
+- Pasarela de pago simulada (PayPal Sandbox): el monto capturado se toma de `Sale.total` en la base de datos (nunca del frontend); captura única e idempotente; sin almacenamiento de datos de tarjeta (solo IDs de PayPal); scope de sucursal en los endpoints de cobro; auditoría de cada operación de pago.
 
 ### 20.2 Mapeo a OWASP Top 10:2021
 
@@ -1752,6 +2042,8 @@ Conecta cada necesidad con su requerimiento, regla, prueba y evidencia.
 | P5 Consultas | HU-06, HU-10 | RF-15, RF-16 | RN-14, RN-19, RN-20 | PE-01 a PE-10 | Según pregunta | Captura 5 |
 | Gestión de datos | HU-01, HU-07 | RF-02, RF-03, RF-08, RF-09 | RN-01 a RN-07 | CP-01 a CP-08 | KPI-1 | Capturas 2 y 3 |
 | Trazabilidad y seguridad | HU-09 | RF-01, RF-20 | RN-13, RN-18 | CP-14, CP-15, CP-30 | No aplica | Bitácora |
+| Cobro y pagos | HU-03, HU-04 | RF-23, RF-24 | RN-13, RN-18 | CP-09 a CP-12 (pagos) | No aplica | Captura 4 |
+| Tablero en vivo | HU-02, HU-03 | RF-25 | RN-13 | Prueba doble sesión (tablero) | No aplica | Captura tablero |
 | Recuperación | Todas | RNF-13 | Integridad | CP-31, CP-32 | KPI-1, 2, 4 | Registro de restore |
 
 ## 33. Definición de terminado (DoD)
@@ -1810,6 +2102,7 @@ Una funcionalidad está terminada cuando:
 | D-04 | Parámetros de reposición | Abierta | Umbral 10 unidades; 3 días de seguridad; días objetivo | I1/I4 | 29 nov | KPI-5 y agentes |
 | D-05 | Herramienta de IA por integrante | Abierta | Cursor, Windsurf, Google Antigravity, GitHub Copilot, Replit u otra | Todos | 28 nov | Historial de prompts |
 | D-06 | Nombres y roles definitivos | Abierta | Cuatro o cinco integrantes | I1 | 28 nov | Preguntas probables del docente |
+| D-07 | Pasarela de pago | Cerrada | Pasarela simulada con PayPal Sandbox; REST puro sin SDK; cobro integrado al flujo de venta (efectivo inmediato / tarjeta con captura verificada en el backend) | I2 | 1 dic | ADR-007, RF-23, RF-24, diagramas 01/09/13/15 |
 
 Una opción abierta no se da por aprobada por el solo hecho de aparecer en este documento.
 
@@ -1954,11 +2247,14 @@ Los diagramas se mantienen como código Mermaid editable en este documento, que 
 | Compra y recepción | 9.3 | [PNG](docs/diagramas/03-compra-recepcion.png) | [SVG](docs/diagramas/03-compra-recepcion.svg) |
 | Consulta al chatbot | 9.4 | [PNG](docs/diagramas/04-consulta-chatbot.png) | [SVG](docs/diagramas/04-consulta-chatbot.svg) |
 | Estados de la orden | 9.5 | [PNG](docs/diagramas/05-estados-orden-compra.png) | [SVG](docs/diagramas/05-estados-orden-compra.svg) |
+| Estados de venta y pago | 9.6 | [PNG](docs/diagramas/17-estados-venta-pago.png) | [SVG](docs/diagramas/17-estados-venta-pago.svg) |
 | Arquitectura de contexto | 16.3.1 | [PNG](docs/diagramas/06-arquitectura-contexto.png) | [SVG](docs/diagramas/06-arquitectura-contexto.svg) |
 | Fronteras de confianza | 16.3.2 | [PNG](docs/diagramas/07-arquitectura-confianza.png) | [SVG](docs/diagramas/07-arquitectura-confianza.svg) |
 | Arquitectura por capas | 16.3.3 | [PNG](docs/diagramas/08-arquitectura-capas.png) | [SVG](docs/diagramas/08-arquitectura-capas.svg) |
 | Ciclo transaccional de venta | 16.3.4 | [PNG](docs/diagramas/09-ciclo-transaccional-venta.png) | [SVG](docs/diagramas/09-ciclo-transaccional-venta.svg) |
 | Dependencias entre módulos | 16.3.5 | [PNG](docs/diagramas/10-dependencias-modulos.png) | [SVG](docs/diagramas/10-dependencias-modulos.svg) |
+| Flujo de cobro con pasarela | 16.3.6 | [PNG](docs/diagramas/15-flujo-cobro-pasarela.png) | [SVG](docs/diagramas/15-flujo-cobro-pasarela.svg) |
+| Flujos en tiempo real | 16.3.7 | [PNG](docs/diagramas/16-tiempo-real.png) | [SVG](docs/diagramas/16-tiempo-real.svg) |
 | Secuencia: camino exitoso | 17.4.1 | [PNG](docs/diagramas/11-secuencia-agentes-feliz.png) | [SVG](docs/diagramas/11-secuencia-agentes-feliz.svg) |
 | Secuencia: camino degradado | 17.4.2 | [PNG](docs/diagramas/12-secuencia-agentes-degradado.png) | [SVG](docs/diagramas/12-secuencia-agentes-degradado.svg) |
 | ER: núcleo operativo | 18.2.1 | [PNG](docs/diagramas/13-er-nucleo-operativo.png) | [SVG](docs/diagramas/13-er-nucleo-operativo.svg) |
@@ -2003,6 +2299,7 @@ La arquitectura, el ER y la secuencia de agentes deben insertarse en los apartad
 - [ ] La cadena consolidada produce CONFIRMA/REDUCE/ADVIERTE.
 - [ ] Con IA desactivada, el ERP sigue funcionando.
 - [ ] Existe reporte CSV.
+- [ ] La venta con tarjeta queda PENDING_PAYMENT hasta la captura verificada y pasa a PAID; la anulación repone stock.
 
 **Repositorio y calidad**
 

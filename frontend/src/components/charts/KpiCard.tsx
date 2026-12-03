@@ -51,6 +51,16 @@ function number(value: number): string {
   return value.toLocaleString('es-CO', { maximumFractionDigits: 2 });
 }
 
+function formatKpiValue(code: string, value: number): string {
+  if (code === 'KPI-8') {
+    return `${value.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
+  }
+  if (code === 'KPI-7') {
+    return Math.round(value).toLocaleString('es-CO', { maximumFractionDigits: 0 });
+  }
+  return `${number(value)}${isPercentKpi(code) ? '%' : ''}`;
+}
+
 interface Props {
   kpi: KpiResult;
   previousKpi?: KpiResult;
@@ -72,7 +82,7 @@ export function KpiCard({ kpi, previousKpi, previousPeriodLabel, sparklinePoints
     ? kpi.sinDatos
       ? 'No hay datos suficientes en el periodo actual ni en el anterior.'
       : `No hay datos suficientes en el periodo anterior (${previousPeriodLabel}).`
-    : `Comparado con ${previousPeriodLabel}: ${number(previousKpi?.value ?? 0)} a ${number(kpi.value)}.`;
+    : `Comparado con ${previousPeriodLabel}: ${formatKpiValue(kpi.code, previousKpi?.value ?? 0)} a ${formatKpiValue(kpi.code, kpi.value)}.`;
 
   return (
     <article className="min-w-0 rounded-2xl border border-slate-200 bg-surface p-4">
@@ -83,7 +93,7 @@ export function KpiCard({ kpi, previousKpi, previousPeriodLabel, sparklinePoints
         </span>
       </div>
       <p className="mt-2 break-words text-2xl font-semibold tracking-tight tabular-nums text-text">
-        {kpi.sinDatos ? '—' : `${number(kpi.value)}${percent ? '%' : ''}`}
+        {kpi.sinDatos ? '—' : formatKpiValue(kpi.code, kpi.value)}
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="group relative inline-flex">
@@ -105,14 +115,14 @@ export function KpiCard({ kpi, previousKpi, previousPeriodLabel, sparklinePoints
         <span className="text-[12px] text-text-muted">vs. {previousPeriodLabel}</span>
       </div>
       <p className="mt-1 text-[12px] tabular-nums text-text-muted">
-        Periodo anterior: {kpi.sinDatos || !previousKpi || previousKpi.sinDatos ? '—' : `${number(previousKpi.value)}${percent ? '%' : ''}`}
+        Periodo anterior: {kpi.sinDatos || !previousKpi || previousKpi.sinDatos ? '—' : formatKpiValue(kpi.code, previousKpi.value)}
       </p>
       {!kpi.sinDatos && sparklinePoints && sparklinePoints.length > 1 ? (
         <Sparkline
           points={sparklinePoints}
           color={STROKE_COLORS[meta.tone]}
           label={label}
-          valueFormatter={(value) => `${number(value)}${percent ? '%' : ''}`}
+          valueFormatter={(value) => formatKpiValue(kpi.code, value)}
         />
       ) : null}
       <time dateTime={kpi.generatedAt} className="mt-1 block text-xs text-text-muted">

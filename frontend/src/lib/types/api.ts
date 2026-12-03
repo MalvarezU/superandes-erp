@@ -182,6 +182,8 @@ export interface SaleItem {
   product: { id: number; sku: string; name: string };
 }
 
+export type SaleStatus = 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED';
+
 export interface Sale {
   id: number;
   branchId: number;
@@ -189,10 +191,42 @@ export interface Sale {
   userId: number;
   occurredAt: string;
   total: number;
+  status: SaleStatus;
   branch: { id: number; name: string };
   customer: { id: number; name: string } | null;
   user: { id: number; name: string };
   items: SaleItem[];
+}
+
+export type PaymentStatus = 'CREATED' | 'APPROVED' | 'CAPTURED' | 'FAILED' | 'CANCELLED';
+
+export interface Payment {
+  id: number;
+  saleId: number;
+  provider: string;
+  providerOrderId: string;
+  captureId: string | null;
+  amount: number;
+  currency: string;
+  status: PaymentStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateOrderPayment {
+  paymentId: number;
+  approvalUrl: string;
+}
+
+export interface CashPaymentResult {
+  saleId: number;
+  status: 'PAID';
+}
+
+export interface SalePaymentStatus {
+  saleId: number;
+  saleStatus: SaleStatus;
+  payment: Payment | null;
 }
 
 export interface SaleListResponse {
@@ -444,6 +478,8 @@ export interface ReportsOverviewCategoryPerformance {
   margin: number;
   marginPercent: number;
   quantity: number;
+  inventoryCost: number;
+  turnover: number;
 }
 
 export interface ReportsOverviewBranchPerformance {

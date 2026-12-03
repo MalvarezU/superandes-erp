@@ -1,0 +1,81 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+erDiagram
+  SUPPLIERS ||--o{ PURCHASE_ORDERS : suministra
+  BRANCHES ||--o{ PURCHASE_ORDERS : recibe
+  BRANCHES ||--o{ INVENTORY_MOVEMENTS : ubica
+  PRODUCTS ||--o{ PURCHASE_ORDER_ITEMS : se_compra
+  PRODUCTS ||--o{ INVENTORY_MOVEMENTS : mueve
+  PURCHASE_ORDERS ||--o{ PURCHASE_ORDER_ITEMS : contiene
+  USERS ||--o{ INVENTORY_MOVEMENTS : realiza
+  USERS ||--o{ AUDIT_LOG : genera
+  USERS ||--o{ AGENT_RUNS : ejecuta
+  USERS ||--o{ CHAT_LOGS : consulta
+  USERS ||--o{ AI_USAGE : registra
+
+  SUPPLIERS {
+    int id PK
+    string nombre
+    int tiempo_entrega_dias
+  }
+  PURCHASE_ORDERS {
+    int id PK
+    int supplier_id FK
+    int branch_id FK
+    string estado
+    date fecha_esperada
+    date fecha_recepcion
+    decimal total
+  }
+  PURCHASE_ORDER_ITEMS {
+    int id PK
+    int po_id FK
+    int product_id FK
+    int cantidad
+    decimal costo_unitario
+  }
+  INVENTORY_MOVEMENTS {
+    int id PK
+    int product_id FK
+    int branch_id FK
+    string tipo
+    int cantidad
+    string referencia "opcional"
+    datetime fecha
+    int user_id FK
+  }
+  AUDIT_LOG {
+    int id PK
+    int user_id FK
+    string accion
+    string entidad
+    int entity_id "opcional"
+    json detalle
+    datetime fecha
+  }
+  AGENT_RUNS {
+    int id PK
+    int user_id FK
+    string agente
+    string estado
+    string prompt_version
+    datetime fecha
+  }
+  CHAT_LOGS {
+    int id PK
+    int user_id FK
+    string estado
+    int tokens
+    int latencia_ms
+    datetime fecha
+  }
+  AI_USAGE {
+    int id PK
+    int user_id FK "opcional"
+    string feature
+    string model
+    int prompt_tokens
+    int completion_tokens
+    int total_tokens
+    decimal cost_usd
+    datetime fecha
+  }

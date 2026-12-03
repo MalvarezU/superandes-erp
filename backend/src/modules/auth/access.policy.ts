@@ -45,6 +45,15 @@ export class AccessPolicy {
     );
   }
 
+  managePayments(user: AuthUser | null): boolean {
+    return (
+      !!user?.isActive &&
+      (user.role === 'ADMIN' ||
+        user.role === 'MANAGER' ||
+        user.role === 'CASHIER')
+    );
+  }
+
   managePurchases(user: AuthUser | null): boolean {
     return (
       !!user?.isActive &&

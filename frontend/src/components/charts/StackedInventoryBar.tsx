@@ -58,7 +58,7 @@ export default function StackedInventoryBar({
             <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: status.color }} aria-hidden="true" />
             <span className="min-w-0">
               <span className="block font-medium text-text">{status.label}</span>
-              <span className="block text-[12px] text-text-muted">{values[status.key]} productos</span>
+              <span className="block text-[12px] tabular-nums text-text-muted">{values[status.key]} productos</span>
             </span>
           </Link>
         ))}

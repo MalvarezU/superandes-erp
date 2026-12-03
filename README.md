@@ -87,6 +87,32 @@ Todas las cuentas usan `Demo2026!`:
 | `cashier@superandes.test` | `CASHIER` | Poblado |
 | `buyer@superandes.test` | `BUYER` | Todas las sucursales |
 
+## Pasarela de pagos (PayPal Sandbox)
+
+El módulo de ventas permite cobrar en **efectivo** (pago inmediato) o con **tarjeta** (pasarela simulada con PayPal Sandbox). Para probar el flujo con tarjeta:
+
+1. Crear una cuenta en https://developer.paypal.com → **Apps & Credentials** → entorno **Sandbox** → crear una app y copiar `Client ID` y `Secret`.
+2. Agregar al `.env` de la raíz:
+   ```bash
+   PAYPAL_CLIENT_ID=<sandbox-client-id>
+   PAYPAL_CLIENT_SECRET=<sandbox-client-secret>
+   PAYPAL_API_BASE=https://api-m.sandbox.paypal.com
+   ```
+   Opcionalmente `PAYPAL_RETURN_URL` / `PAYPAL_CANCEL_URL` (default: `http://localhost:3000/ventas?cobro=<id>`).
+3. En la página de **Ventas**, armar el carrito, elegir método **Tarjeta** y confirmar: se abre la ventana de aprobación de PayPal (usar una cuenta buyer sandbox) y al volver se confirma la captura.
+4. El backend verifica monto, moneda e idempotencia; la venta pasa de `PENDING_PAYMENT` a `PAID`. La anulación de una venta pendiente repone el stock.
+
+Sin credenciales configuradas, el cobro con tarjeta devuelve `503 PASARELA_NO_CONFIGURADA` y el ERP sigue funcionando (modo degradado).
+
+## Tablero en vivo (WebSockets)
+
+La página **Tablero** (`/tablero`) muestra ventas y compras en tiempo real:
+
+1. El frontend abre un socket autenticado (JWT) contra el namespace `/ops` del backend.
+2. El backend une cada conexión a rooms decididos por el servidor (`branch:{id}` o `global`) y emite eventos de dominio (`sale.created/paid/cancelled`, `purchase-order.created/sent/received/cancelled`) después de cada transacción.
+3. Las cards aparecen o cambian de columna sin recargar; el badge indica "En vivo" / "Reconectando…" / "Sin conexión".
+4. Al reconectar, el frontend re-sincroniza por REST para no perder cambios.
+
 ## Pruebas
 
 Backend:
