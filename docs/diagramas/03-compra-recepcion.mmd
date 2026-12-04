@@ -1,0 +1,29 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+flowchart LR
+  subgraph COMPRAS[Analista de compras]
+    A([Orden Pendiente]) --> B[Enviar orden]
+    C{¿Recibir mercancía?}
+    D{¿Cancelar orden?}
+  end
+
+  subgraph ERP[Sistema ERP]
+    E[Cambiar a Enviada]
+    F[Validar recepción única]
+    G[Registrar recepción, stock, movimiento y auditoría]
+    H[Cambiar a Recibida]
+    I{¿Fecha real menor o igual a la esperada?}
+    J[Marcar entrega a tiempo]
+    K[Marcar entrega tardía]
+    L[Cambiar a Cancelada]
+    M([Orden finalizada])
+  end
+
+  B --> E --> C
+  C -- No --> D
+  D -- No --> C
+  D -- Sí --> L --> M
+  C -- Sí --> F --> G --> H --> I
+  I -- Sí --> J --> M
+  I -- No --> K --> M
+
+  NOTE[Anotación técnica: transacción Prisma sobre MariaDB] -.-> G

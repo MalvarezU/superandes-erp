@@ -1,0 +1,29 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+flowchart LR
+  subgraph USER[Usuario]
+    A([Inicio]) --> B[Escribir consulta]
+  end
+
+  subgraph AI[Asistente IA]
+    C[Seleccionar tool permitida]
+    D{¿Tool aplicable?}
+    E[Redactar solo con datos]
+    F[Validar cifras y esquema]
+    G[Preparar respuesta sin información suficiente]
+  end
+
+  subgraph ERP[Sistema ERP]
+    H[Validar sesión, rol y tamaño]
+    I[Ejecutar función de negocio]
+    J{¿Resultado con datos?}
+    K[Etiquetar y registrar en chat_logs]
+    L([Respuesta entregada])
+  end
+
+  B --> H --> C --> D
+  D -- No --> G --> K
+  D -- Sí --> I --> J
+  J -- No --> G
+  J -- Sí --> E --> F --> K --> L
+
+  NOTE[DeepSeek selecciona y redacta; NestJS valida y ejecuta] -.-> C

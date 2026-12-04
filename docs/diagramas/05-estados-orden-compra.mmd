@@ -1,0 +1,19 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+stateDiagram-v2
+  [*] --> Pendiente: crear orden
+  Pendiente --> Enviada: enviar
+  Pendiente --> Cancelada: cancelar
+  Enviada --> Recibida: registrar recepción
+  Enviada --> Cancelada: cancelar
+  Recibida --> [*]
+  Cancelada --> [*]
+
+  note left of Pendiente
+    Creación solo por acción humana.
+    No se vuelve atrás desde Recibida o Cancelada.
+  end note
+
+  note right of Recibida
+    La recepción es única.
+    Incrementa stock en una transacción.
+  end note

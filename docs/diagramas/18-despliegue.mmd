@@ -1,0 +1,31 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+flowchart LR
+  subgraph CLIENTE[Navegador del usuario]
+    B[SPA Next.js 16<br/>React + Tailwind + Recharts]
+  end
+
+  subgraph RAILWAY[Railway · región US West]
+    subgraph FESVC[servicio frontend]
+      FE[Build de producción<br/>Next.js · puerto asignado]
+    end
+    subgraph BEVC[servicio backend]
+      BE[Imagen Docker<br/>node:24-slim · NestJS<br/>prisma db push + node dist/main.js]
+    end
+    subgraph DBVC[servicio mariadb]
+      DB[(MariaDB 11.4<br/>volumen persistente<br/>mariadb.railway.internal:3306)]
+    end
+  end
+
+  subgraph EXTERNOS[Servicios externos]
+    DS[DeepSeek API<br/>deepseek-chat · function calling]
+    PP[PayPal Sandbox<br/>Orders v2 · OAuth 2.0]
+  end
+
+  B -->|HTTPS + JWT + WSS /ops| BE
+  FE -->|HTTPS + JWT| BE
+  BE -->|mysql:// interno · no público| DB
+  BE -->|REST + function calling · clave en env| DS
+  BE -->|OAuth2 client credentials · sandbox| PP
+
+  classDef externo fill:#fff7e6,stroke:#b8860b,color:#172033
+  class DS,PP externo

@@ -1,0 +1,33 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
+flowchart LR
+  subgraph INV[Agente de Inventario]
+    A([Stock bajo mínimo]) --> B[Calcular cobertura y reposición]
+    B --> C[Priorizar y explicar]
+  end
+
+  subgraph COM[Agente Comercial]
+    D[Contrastar ventas y tendencia]
+    E{¿Recomendación válida?}
+    F[Consolidar CONFIRMA / REDUCE / ADVIERTE]
+  end
+
+  subgraph ERP[Sistema ERP]
+    G[Guardar recomendación pendiente]
+    I[Crear orden Pendiente]
+    K[Mostrar tablas deterministas]
+  end
+
+  subgraph GER[Gerente]
+    H{¿Aprueba la recomendación?}
+    J([Aprobación registrada])
+    L([Sin orden creada])
+  end
+
+  C --> D --> E
+  E -- No --> K
+  E -- Sí --> F --> G --> H
+  H -- No --> L
+  H -- Sí --> J --> I
+
+  NOTE1[DeepSeek redacta; NestJS valida cifras] -.-> C
+  NOTE2[La orden nunca la crea el agente] -.-> I

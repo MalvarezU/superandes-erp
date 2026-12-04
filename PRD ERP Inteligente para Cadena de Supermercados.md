@@ -177,7 +177,10 @@ Facturación electrónica real, integración con POS físico, contabilidad compl
 | HU-07 | Un SKU ya registrado | El administrador intenta crear otro producto con ese SKU | Recibe error 409 y no se crea el duplicado |
 | HU-08 | Inventario crítico filtrado | El gerente exporta | El CSV contiene exactamente los registros visibles y sus encabezados |
 | HU-09 | Ejecuciones y ventas registradas | El administrador abre la bitácora | Ve fecha, usuario, acción, resultado y referencia de cada evento |
-| HU-10 | Cualquier respuesta generada por LLM | El usuario la visualiza | Ve “Generado por IA, requiere validación humana” y los datos consultados |
+| HU-08 | Inventario crítico filtrado como buyer | El buyer intenta exportar ventas (no crítico) | Error 403 y registro en bitácora; solo ADMIN/BUYER exportan crítico y ventas solo roles de gestión |
+| HU-09 | Ejecuciones de agente y ventas registradas | Un cajero intenta abrir la bitácora | 403 ACCESO_DENEGADO; solo ADMIN lee la bitácora (RF-20 / RN-13 / CP-14) |
+| HU-09 | Sin registros para el filtro aplicado | El admin abre la bitácora filtrada | Estado vacío legible, sin error |
+| HU-10 | Cualquier respuesta generada por LLM | El usuario la visualiza | Ve "Generado por IA, requiere validación humana" y los datos consultados |
 
 ### 6.4 Benchmark breve frente a ERPs reales
 
@@ -1054,6 +1057,51 @@ sequenceDiagram
 
 **Lectura:** cada `Service` emite después del `$transaction` mediante `emitDomainEvent` que llama a `this.events.emit(domainChannel(name), data)` (`sales.service.ts` crea `sale.created`; `payments.service.ts` captura/efectivo `sale.paid` y anula `sale.cancelled`; `purchase-orders.service.ts` crea `purchase-order.created`, envía `purchase-order.sent`, recibe `purchase-order.received` o anula `purchase-order.cancelled`; `realtime.events.ts` define `domainChannel` con prefijo `domain.`, `branchRoom` y `GLOBAL_ROOM`). `RealtimeListener.handleDomainEvent` (`@OnEvent('domain.*')` en `realtime.listener.ts`) reenvía a `broadcastToBranch(branchId)` más `broadcastGlobal`; `RealtimeGateway` (`realtime.gateway.ts`, namespace `/ops`) valida el handshake con `WsAuthenticator` sobre `auth.token` y hace `client.disconnect()` sin usuario válido, con rooms solo server-side. El Tablero (`tablero/page.tsx`) carga `listSales` más `listPurchaseOrders`, se suscribe con `useRealtimeEvent` (`RealtimeProvider.tsx`, `io(url/ops, { auth: { token }, reconnection: true })`), aplica `applyRealtimeEvent` para que la tarjeta aparezca o cambie de columna, re-sincroniza en silencio con `load({ silent: true })` al reconectar y mezcla con `mergeBoardCards` (`board.ts` con `toBoardCard`); `ConnectionBadge` muestra En vivo, Reconectando o Sin conexión.
 
+
+### 16.3.8 Diagrama de despliegue
+
+El sistema se despliega como tres servicios independientes en Railway (región US West) más dos actores externos. La base de datos no está expuesta a Internet: solo el backend la alcanza por la red privada de Railway. Las credenciales viven en variables de entorno y nunca se commitean.
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"}}}%%
+flowchart LR
+  subgraph CLIENTE[Navegador del usuario]
+    B[SPA Next.js 16<br/>React + Tailwind + Recharts]
+  end
+
+  subgraph RAILWAY[Railway · región US West]
+    subgraph FESVC[servicio frontend]
+      FE[Build de producción<br/>Next.js · puerto asignado]
+    end
+    subgraph BEVC[servicio backend]
+      BE[Imagen Docker<br/>node:24-slim · NestJS<br/>prisma db push + node dist/main.js]
+    end
+    subgraph DBVC[servicio mariadb]
+      DB[(MariaDB 11.4<br/>volumen persistente<br/>mariadb.railway.internal:3306)]
+    end
+  end
+
+  subgraph EXTERNOS[Servicios externos]
+    DS[DeepSeek API<br/>deepseek-chat · function calling]
+    PP[PayPal Sandbox<br/>Orders v2 · OAuth 2.0]
+  end
+
+  B -->|HTTPS + JWT + WSS /ops| BE
+  FE -->|HTTPS + JWT| BE
+  BE -->|mysql:// interno · no público| DB
+  BE -->|REST + function calling · clave en env| DS
+  BE -->|OAuth2 client credentials · sandbox| PP
+
+  classDef externo fill:#fff7e6,stroke:#b8860b,color:#172033
+  class DS,PP externo
+```
+
+**Lectura:** el navegador del usuario accede al frontend (SPA Next.js) por HTTPS; el frontend llama al backend por HTTPS + JWT. El backend accede a MariaDB por la red privada de Railway (`mariadb.railway.internal:3306`, no expuesta a Internet) y a los dos servicios externos (DeepSeek para IA, PayPal Sandbox para cobro con tarjeta). Las credenciales viven en variables de entorno de Railway, nunca en el repositorio. El backend corre en una imagen Docker (`backend/Dockerfile`) con `node:24-slim`, `npm ci`, `prisma generate`, `nest build`, `prisma db push` y `node dist/main.js`; el frontend corre con Nixpacks (auto-detect Next.js). Los WebSockets del tablero usan el namespace `/ops` con handshake JWT y rooms decididos por el servidor (`branch:{id}` o `global`).
+
+URLs públicas verificadas (4 dic 2026):
+- Frontend: `https://frontend-production-7831b455.up.railway.app`
+- Backend: `https://backend-production-19e8c864.up.railway.app` (health: 200, DB connected)
+- Chatbot: respuesta real con `deepseek-chat`, `degraded=false`, latencia ~1,6 s
 
 ### 16.4 Estructura del repositorio
 
@@ -2259,6 +2307,7 @@ Los diagramas se mantienen como código Mermaid editable en este documento, que 
 | Secuencia: camino degradado | 17.4.2 | [PNG](docs/diagramas/12-secuencia-agentes-degradado.png) | [SVG](docs/diagramas/12-secuencia-agentes-degradado.svg) |
 | ER: núcleo operativo | 18.2.1 | [PNG](docs/diagramas/13-er-nucleo-operativo.png) | [SVG](docs/diagramas/13-er-nucleo-operativo.svg) |
 | ER: compras, movimientos y trazabilidad | 18.2.2 | [PNG](docs/diagramas/14-er-compras-trazabilidad.png) | [SVG](docs/diagramas/14-er-compras-trazabilidad.svg) |
+| Despliegue físico (Railway) | 16.3.8 | [PNG](docs/diagramas/18-despliegue.png) | [SVG](docs/diagramas/18-despliegue.svg) |
 
 ### 42.2 Apartados del informe
 
