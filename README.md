@@ -139,6 +139,19 @@ npx tsc --noEmit
 npm run build
 ```
 
+## Despliegue (Railway)
+
+El proyecto está desplegado en Railway (región US West) con tres servicios: frontend, backend y MariaDB 11.4 con volumen persistente.
+
+| Servicio | URL pública |
+| --- | --- |
+| Frontend (Next.js) | https://frontend-production-7831b455.up.railway.app |
+| API (NestJS) | https://backend-production-19e8c864.up.railway.app |
+| Swagger / OpenAPI | https://backend-production-19e8c864.up.railway.app/api |
+| Health check | https://backend-production-19e8c864.up.railway.app/health |
+
+El backend corre en una imagen Docker (`backend/Dockerfile`) con `node:24-slim`: `npm ci` → `prisma generate` → `nest build` → `prisma db push` → `node dist/main.js`. La base de datos no está expuesta a Internet (red privada de Railway, `mariadb.railway.internal:3306`). Las credenciales viven en variables de entorno de Railway, nunca en el repositorio.
+
 ## Notas
 
 - La semilla es determinista y crea datos ficticios para todos los módulos.
