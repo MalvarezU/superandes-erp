@@ -14,6 +14,6 @@ COPY . .
 RUN npx prisma generate && npx nest build
 
 # Run migrations and start
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]
+CMD ["sh", "-c", "npx prisma db push --accept-data-loss && node dist/main.js"]
 
 EXPOSE 3001
