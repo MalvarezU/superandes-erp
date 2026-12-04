@@ -14,7 +14,7 @@ erDiagram
     int id PK
     string email UK
     string rol
-    int branch_id FK "nullable: solo ADMIN es global"
+    int branch_id FK "solo ADMIN es global"
   }
   BRANCHES {
     int id PK
@@ -36,7 +36,7 @@ erDiagram
     int category_id FK
     decimal precio_venta
     int stock_minimo
-    bool is_active "desactivar en vez de borrar (RN-07)"
+    bool is_active "desactivar en vez de borrar RN-07"
   }
   INVENTORY {
     int id PK

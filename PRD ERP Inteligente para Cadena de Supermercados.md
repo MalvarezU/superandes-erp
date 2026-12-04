@@ -822,7 +822,6 @@ flowchart LR
   APPLICATION --> DOMAIN
   APPLICATION --> INFRASTRUCTURE
   AI_LAYER --> APPLICATION
-  AI_LAYER --> TR
   TR --> APPLICATION
   APPLICATION -.->|emitDomainEvent post-commit| RTL
   RTL --> RTG
@@ -832,8 +831,7 @@ flowchart LR
   CROSS -.-> APPLICATION
   CROSS -.-> INFRASTRUCTURE
   PR --> DB
-  LLM -.->|Sin acceso directo| DB
-```
+  LLM -.->|Sin acceso directo| DB```
 
 **Lectura:** los controllers solo traducen HTTP; los servicios coordinan casos de uso; el dominio protege invariantes; Prisma implementa los contratos; DeepSeek solo se comunica con el orquestador de IA.
 
@@ -1077,7 +1075,7 @@ sequenceDiagram
 El sistema se despliega como tres servicios independientes en Railway (región US West) más dos actores externos. La base de datos no está expuesta a Internet: solo el backend la alcanza por la red privada de Railway. Las credenciales viven en variables de entorno y nunca se commitean.
 
 ```mermaid
-%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"}}}%%
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
 flowchart LR
   subgraph CLIENTE[Navegador del usuario]
     B[SPA Next.js 16<br/>React + Tailwind + Recharts]
@@ -1107,8 +1105,7 @@ flowchart LR
   BE -->|OAuth2 client credentials · sandbox| PP
 
   classDef externo fill:#fff7e6,stroke:#b8860b,color:#172033
-  class DS,PP externo
-```
+  class DS,PP externo```
 
 **Lectura:** el navegador del usuario accede al frontend (SPA Next.js) por HTTPS; el frontend llama al backend por HTTPS + JWT. El backend accede a MariaDB por la red privada de Railway (`mariadb.railway.internal:3306`, no expuesta a Internet) y a los dos servicios externos (DeepSeek para IA, PayPal Sandbox para cobro con tarjeta). Las credenciales viven en variables de entorno de Railway, nunca en el repositorio. El backend corre en una imagen Docker (`backend/Dockerfile`) con `node:24-slim`, `npm ci`, `prisma generate`, `nest build`, `prisma db push` y `node dist/main.js`; el frontend corre con Nixpacks (auto-detect Next.js). Los WebSockets del tablero usan el namespace `/ops` con handshake JWT y rooms decididos por el servidor (`branch:{id}` o `global`).
 
@@ -1240,45 +1237,63 @@ Se reduce el número de participantes y se agrupan las consultas internas para d
 %%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
 sequenceDiagram
   autonumber
-  actor G as Gerente
-  participant UI as Cliente web
-  participant API as Backend
-  participant INV as Agente Inventario
-  participant COM as Agente Comercial
-  participant LLM as LLM
-  participant DB as Base de datos
+  actor CJ as Cajero
+  participant PM as PaymentModal
+  participant C as Controller
+  participant PS as PaymentsService
+  participant PP as PayPal sandbox
+  participant DB as MariaDB
 
-  G->>UI: Ejecutar análisis consolidado
-  UI->>API: POST /agents/consolidated/run + JWT
-  API->>API: Validar rol, sucursal y límites
-  API->>DB: Crear agent_run
-  API->>INV: Iniciar con parámetros
-  INV->>API: Solicitar reposición determinista
-  API->>DB: Consultar stock, ventas y órdenes
-  DB-->>API: Datos
-  API-->>INV: JSON con cifras y filtros
-  INV->>LLM: Priorizar y explicar
-  LLM-->>INV: Lista propuesta
-  INV->>INV: Validar esquema y cifras
-  INV-->>API: Recomendación validada
-  API->>COM: Recomendación + periodo
-  COM->>API: Solicitar ventas y tendencia
-  API->>DB: Consultar datos comerciales
-  DB-->>API: Datos
-  API-->>COM: JSON con cifras y filtros
-  COM->>LLM: Contrastar demanda
-  LLM-->>COM: CONFIRMA / REDUCE / ADVIERTE
-  COM->>COM: Validar esquema y cifras
-  COM-->>API: Contraste validado
-  API->>DB: Guardar recomendación pendiente
-  API-->>UI: Resultado + advertencia de IA
-  UI-->>G: Mostrar pendiente de aprobación
-  G->>UI: Aprobar
-  UI->>API: POST /agents/runs/{id}/approve
-  API->>API: Validar rol y estado
-  API->>DB: Crear orden Pendiente
-  API-->>UI: Orden pre-llenada
-```
+  CJ->>PM: Abrir cobro de venta PENDING_PAYMENT
+  alt EFECTIVO
+    PM->>C: POST /sales/:id/payments/cash + JWT
+    C->>PS: cash(actor, saleId)
+    PS->>DB: TX Sale PAID + audit PAYMENT_CASH
+    PS-->>C: 200 PAID
+    C-->>PM: Venta liquidada
+    PS->>PS: emitDomainEvent sale.paid<br/>post-commit
+  else TARJETA (PayPal)
+    PM->>C: POST /sales/:id/payments/order + JWT
+    C->>PS: createOrder(actor, saleId)
+    PS->>DB: SELECT sale + payment
+    alt Sin credenciales PayPal
+      PS-->>C: 503<br/>PASARELA_NO_CONFIGURADA
+      C-->>PM: Error de pasarela
+    else Venta válida
+      PS->>PP: POST /v1/oauth2/token (Basic)
+      PP-->>PS: access_token
+      PS->>PP: POST /v2/checkout/orders (CAPTURE, SALE-id, monto)
+      PP-->>PS: orderId + approvalUrl
+      PS->>DB: INSERT Payment CREATED
+      PS-->>C: 201 approvalUrl
+      C-->>PM: approvalUrl
+      PM->>CJ: Abrir approvalUrl en pestaña nueva
+      CJ->>PP: Aprobar en sandbox
+      alt Aprueba
+        PM->>C: POST /sales/:id/payments/capture
+        C->>PS: capture(actor, saleId)
+        alt Ya CAPTURED
+          PS-->>C: 200 idempotente sin recapturar
+        else Pendiente
+          PS->>PP: POST /orders/:id/capture
+          alt COMPLETED y monto igual al total
+            PS->>DB: TX Payment CAPTURED + Sale PAID + audit PAYMENT_CAPTURED
+            PS-->>C: 200 PAID
+          else Error o monto distinto
+            PS->>DB: Payment FAILED (reintentable)
+            PS-->>C: 422 PASARELA_ERROR
+          end
+        end
+        C-->>PM: Resultado del cobro
+      else Cancela en PayPal o anula
+        PM->>C: PATCH /sales/:id/cancel
+        C->>PS: cancel(actor, saleId)
+        PS->>DB: TX Sale CANCELLED + reponer stock + Payment CANCELLED + audit SALE_CANCELLED
+        PS-->>C: 200 CANCELLED
+        C-->>PM: Venta anulada
+      end
+    end
+  end```
 
 #### 17.4.2 Camino degradado y validación fallida
 
@@ -1288,34 +1303,48 @@ Este diagrama aísla los errores para que se vea que ningún camino de fallo cre
 %%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
 sequenceDiagram
   autonumber
-  actor G as Gerente
-  participant UI as Cliente web
-  participant API as Backend
-  participant LLM as LLM
-  participant DB as Base de datos
+  actor CJ as Cajero
+  participant TB as Tablero
+  participant SVC as Service
+  participant DB as MariaDB
+  participant EV as EventEmitter2
+  participant RL as RealtimeListener
+  participant GW as Gateway /ops
 
-  G->>UI: Ejecutar análisis consolidado
-  UI->>API: POST /agents/consolidated/run + JWT
-  API->>API: Validar permisos y límites
-  API->>LLM: Ejecutar prompt acotado
-
-  alt Timeout o cuota agotada
-    LLM-->>API: Error o 503
-    API->>DB: Registrar falla y motivo
-    API-->>UI: Mensaje claro + tablas deterministas
-  else JSON inválido o cifras distintas
-    LLM-->>API: Salida no confiable
-    API->>API: Validar esquema y cifras
-    API->>DB: Registrar salida descartada
-    API-->>UI: Tablas deterministas sin redacción
-  else Salida válida
-    API->>API: Validar esquema y cifras
-    API->>DB: Guardar recomendación pendiente
-    API-->>UI: Recomendación pendiente de aprobación
+  TB->>GW: connect /ops con auth:{token}
+  GW->>GW: WsAuthenticator valida<br/>JWT
+  alt Token válido
+    GW->>GW: join branch:{branchId} o global<br/>rooms solo server-side
+    GW-->>TB: connect (En vivo)
+    TB->>SVC: GET /sales + /purchase-orders<br/>carga inicial REST
+    SVC->>DB: SELECT últimas 50
+    SVC-->>TB: 200 tarjetas iniciales
+  else Token ausente o inválido
+    GW->>TB: client.disconnect()
+    TB->>TB: ConnectionBadge<br/>Sin conexión
   end
-
-  Note over UI,API: Solo el camino válido habilita aprobación humana
-```
+  CJ->>SVC: Crear venta, cobrar,<br/>anular u operar orden
+  SVC->>DB: TX commit<br/>venta + stock + audit
+  alt Venta creada
+    SVC->>EV: events.emit(domain.sale.created)<br/>post-commit
+  else Cobro en efectivo o captura
+    SVC->>EV: events.emit(domain.sale.paid)<br/>post-commit
+  else Venta anulada
+    SVC->>EV: events.emit(domain.sale.cancelled)<br/>post-commit
+  else Orden de compra
+    SVC->>EV: events.emit(domain.purchase-order.*)<br/>post-commit
+  end
+  EV->>RL: @OnEvent(domain.*)<br/>handleDomainEvent
+  RL->>GW: broadcastToBranch(branchId)<br/>+ broadcastGlobal
+  GW->>TB: socket sale.* o purchase-order.*<br/>rooms branch:{branchId} y global
+  TB->>TB: applyRealtimeEvent<br/>card aparece o cambia columna
+  alt Se cae el socket
+    TB->>GW: reconexión automática<br/>con auth:{token}
+    TB->>SVC: GET /sales + /purchase-orders<br/>re-sync REST silencioso
+    SVC->>DB: SELECT últimas 50
+    SVC-->>TB: 200 listas
+    TB->>TB: mergeBoardCards<br/>mezcla sin duplicados
+  end```
 
 ### 17.5 Transparencia y uso responsable
 
@@ -1418,7 +1447,7 @@ erDiagram
     int id PK
     string email UK
     string rol
-    int branch_id FK "nullable: solo ADMIN es global"
+    int branch_id FK "solo ADMIN es global"
   }
   BRANCHES {
     int id PK
@@ -1440,7 +1469,7 @@ erDiagram
     int category_id FK
     decimal precio_venta
     int stock_minimo
-    bool is_active "desactivar en vez de borrar (RN-07)"
+    bool is_active "desactivar en vez de borrar RN-07"
   }
   INVENTORY {
     int id PK

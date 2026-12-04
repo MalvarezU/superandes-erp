@@ -53,7 +53,6 @@ flowchart LR
   APPLICATION --> DOMAIN
   APPLICATION --> INFRASTRUCTURE
   AI_LAYER --> APPLICATION
-  AI_LAYER --> TR
   TR --> APPLICATION
   APPLICATION -.->|emitDomainEvent post-commit| RTL
   RTL --> RTG
