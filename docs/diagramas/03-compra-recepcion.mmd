@@ -1,29 +1,31 @@
 %%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
 flowchart LR
-  subgraph COMPRAS[Analista de compras]
-    A([Orden Pendiente]) --> B[Enviar orden]
-    C{¿Recibir mercancía?}
-    D{¿Cancelar orden?}
+  subgraph ANALISTA[Analista de compras · pool]
+    A([Inicio: orden Pendiente]) --> B[Enviar orden]
+    B --> C[Registrar recepción]
+    C --> D{¿Transición válida?}
+    D -->|sí| E[Recibir mercancía]
+    D -->|no| F([Fin error: transición rechazada · RN-09])
+    E --> G{¿Primera recepción?}
+    G -->|sí| H[Sumar stock una vez]
+    G -->|no| I([Fin error: recepción duplicada · RN-10])
+    H --> J{¿Entrega tardía?}
+    J -->|sí| K[Marcar tardía · KPI-6 baja]
+    J -->|no| L[Marcar a tiempo]
+    K --> M([Fin: orden Recibida · stock repuesto])
+    L --> M
   end
 
-  subgraph ERP[Sistema ERP]
-    E[Cambiar a Enviada]
-    F[Validar recepción única]
-    G[Registrar recepción, stock, movimiento y auditoría]
-    H[Cambiar a Recibida]
-    I{¿Fecha real menor o igual a la esperada?}
-    J[Marcar entrega a tiempo]
-    K[Marcar entrega tardía]
-    L[Cambiar a Cancelada]
-    M([Orden finalizada])
+  subgraph ERP[Sistema ERP · pool]
+    N[Crear orden Pendiente]
+    O[Validar proveedor activo]
+    P[Validar transición de estado]
+    Q[Registrar movimiento de inventario]
+    R[Registrar auditoría]
   end
 
-  B --> E --> C
-  C -- No --> D
-  D -- No --> C
-  D -- Sí --> L --> M
-  C -- Sí --> F --> G --> H --> I
-  I -- Sí --> J --> M
-  I -- No --> K --> M
-
-  NOTE[Anotación técnica: transacción Prisma sobre MariaDB] -.-> G
+  A -.->|mensaje: orden creada| N
+  N --> O
+  O --> P
+  P --> Q
+  Q --> R

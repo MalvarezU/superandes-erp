@@ -1,46 +1,48 @@
 %%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
 flowchart LR
-  subgraph CAJERO[Cajero]
-    A([Inicio]) --> B[Seleccionar sucursal]
+  subgraph CAJERO[Cajero · pool]
+    A([Inicio: venta iniciada]) --> B[Seleccionar sucursal]
     B --> C[Agregar productos y cantidades]
     C --> D[Confirmar venta]
   end
 
-  subgraph ERP[Sistema ERP]
+  subgraph ERP[Sistema ERP · pool]
     E{¿Sesión y datos válidos?}
     F{¿Stock suficiente?}
     G[Calcular total en servidor]
     H[Registrar venta e ítems]
     I[Descontar inventario]
     J[Registrar movimiento y auditoría]
-    K([Venta registrada])
-    L[Mostrar error y conservar carrito]
-    M[Mostrar stock disponible]
+    K([Fin: venta registrada])
+    L([Fin error: datos inválidos])
+    M([Fin error: stock insuficiente])
   end
 
-  subgraph COBRO[Cobro]
+  subgraph COBRO[Cobro · pool]
     N{¿Método de pago?}
-    O([Venta PAID: efectivo])
+    O([Fin: venta PAID · efectivo])
     P[Crear orden PayPal]
     Q[Aprobar en PayPal sandbox]
     R[Capturar y verificar monto]
-    S([Venta PAID: tarjeta])
+    S([Fin: venta PAID · tarjeta])
     T[Cancelar y reponer stock]
-    U([Venta CANCELLED])
+    U([Fin: venta CANCELLED])
   end
 
   D --> E
-  E -- No --> L
-  L --> C
-  E -- Sí --> F
-  F -- No --> M
-  M --> C
-  F -- Sí --> G --> H --> I --> J --> K --> N
-  N -- Efectivo --> O
-  N -- Tarjeta --> P --> Q
-  Q -- Aprueba --> R --> S
-  Q -- Cancela --> T --> U
-  R -- Falla --> P
-
-  NOTE[Anotación técnica: NestJS + Prisma + MariaDB] -.-> H
-  NOTE2[Anotación técnica: PaymentsService + PayPal sandbox] -.-> P
+  E -->|sí| F
+  E -->|no| L
+  F -->|sí| G
+  F -->|no| M
+  G --> H
+  H --> I
+  I --> J
+  J --> K
+  K -.->|mensaje: venta creada| N
+  N -->|efectivo| O
+  N -->|tarjeta| P
+  P --> Q
+  Q --> R
+  R -->|captura verificada| S
+  R -->|fallo de pasarela o monto distinto| T
+  T --> U

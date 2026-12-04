@@ -23,7 +23,7 @@
 
 | Tiempo | Responsable | Pantalla/acción | Verificación técnica | Estado |
 |---|---|---|---|---|
-| 0:00–0:45 | I1 | Portada y diagrama de arquitectura | `docs/diagramas/06-arquitectura-contexto.png` existe | ✅ |
+| 0:00–0:45 | I1 | Portada y diagrama de arquitectura | `docs/diagramas/07-arquitectura-contexto.png` existe | ✅ |
 | 0:45–2:00 | I3 | Dashboard con filtros | `GET /api/v1/kpis` responde < 3 s (medido: 0,02–0,10 s) | ✅ |
 | 2:00–3:30 | I2/I3 | Registrar venta | `POST /api/v1/sales` → stock descuenta, movimiento + audit (CP-04) | ✅ |
 | 3:30–5:00 | I3 | Chatbot: riesgo, top ventas, pregunta sin datos | PE-02, PE-01, PE-07 → `degraded=false` | ✅ |

@@ -1,29 +1,35 @@
 %%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
 flowchart LR
-  subgraph USER[Usuario]
-    A([Inicio]) --> B[Escribir consulta]
+  subgraph EMPLEADO[Empleado · pool]
+    A([Inicio: pregunta escrita]) --> B[Enviar pregunta]
+    B --> C[Recibir respuesta]
+    C --> D{¿La respuesta cita cifras?}
+    D -->|sí| E[Validar con dashboard]
+    D -->|no| F([Fin: respuesta con etiqueta de IA · HU-10])
+    E --> G([Fin: respuesta validada])
   end
 
-  subgraph AI[Asistente IA]
-    C[Seleccionar tool permitida]
-    D{¿Tool aplicable?}
-    E[Redactar solo con datos]
-    F[Validar cifras y esquema]
-    G[Preparar respuesta sin información suficiente]
+  subgraph ERP[ERP · IA · pool]
+    H{¿Pregunta en dominio?}
+    I([Fin error: sin información suficiente · PE-07/08])
+    J{¿Inyección o solicitud de escritura?}
+    K([Fin error: rechaza y registra · PE-09/10])
+    L{¿Herramienta aplicable?}
+    M[Invocar tool validada]
+    N{¿Cifras citadas = datos del tool?}
+    O([Fin error: descarta y degrada · CP-28])
+    P[Generar respuesta con etiqueta de IA]
+    Q([Fin: respuesta completada · PE-01..PE-06])
   end
 
-  subgraph ERP[Sistema ERP]
-    H[Validar sesión, rol y tamaño]
-    I[Ejecutar función de negocio]
-    J{¿Resultado con datos?}
-    K[Etiquetar y registrar en chat_logs]
-    L([Respuesta entregada])
-  end
-
-  B --> H --> C --> D
-  D -- No --> G --> K
-  D -- Sí --> I --> J
-  J -- No --> G
-  J -- Sí --> E --> F --> K --> L
-
-  NOTE[DeepSeek selecciona y redacta; NestJS valida y ejecuta] -.-> C
+  B -.->|mensaje: pregunta| H
+  H -->|sí| J
+  H -->|no| I
+  J -->|sí| K
+  J -->|no| L
+  L -->|sí| M
+  L -->|no| I
+  M --> N
+  N -->|sí| P
+  N -->|no| O
+  P --> C

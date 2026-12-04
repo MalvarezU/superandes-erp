@@ -265,51 +265,52 @@ Los diagramas usan una representación BPMN simplificada: `(( ))` para eventos d
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
 flowchart LR
-  subgraph CAJERO[Cajero]
-    A([Inicio]) --> B[Seleccionar sucursal]
+  subgraph CAJERO[Cajero · pool]
+    A([Inicio: venta iniciada]) --> B[Seleccionar sucursal]
     B --> C[Agregar productos y cantidades]
     C --> D[Confirmar venta]
   end
 
-  subgraph ERP[Sistema ERP]
+  subgraph ERP[Sistema ERP · pool]
     E{¿Sesión y datos válidos?}
     F{¿Stock suficiente?}
     G[Calcular total en servidor]
     H[Registrar venta e ítems]
     I[Descontar inventario]
     J[Registrar movimiento y auditoría]
-    K([Venta registrada])
-    L[Mostrar error y conservar carrito]
-    M[Mostrar stock disponible]
+    K([Fin: venta registrada])
+    L([Fin error: datos inválidos])
+    M([Fin error: stock insuficiente])
   end
 
-  subgraph COBRO[Cobro]
+  subgraph COBRO[Cobro · pool]
     N{¿Método de pago?}
-    O([Venta PAID: efectivo])
+    O([Fin: venta PAID · efectivo])
     P[Crear orden PayPal]
     Q[Aprobar en PayPal sandbox]
     R[Capturar y verificar monto]
-    S([Venta PAID: tarjeta])
+    S([Fin: venta PAID · tarjeta])
     T[Cancelar y reponer stock]
-    U([Venta CANCELLED])
+    U([Fin: venta CANCELLED])
   end
 
   D --> E
-  E -- No --> L
-  L --> C
-  E -- Sí --> F
-  F -- No --> M
-  M --> C
-  F -- Sí --> G --> H --> I --> J --> K --> N
-  N -- Efectivo --> O
-  N -- Tarjeta --> P --> Q
-  Q -- Aprueba --> R --> S
-  Q -- Cancela --> T --> U
-  R -- Falla --> P
-
-  NOTE[Anotación técnica: NestJS + Prisma + MariaDB] -.-> H
-  NOTE2[Anotación técnica: PaymentsService + PayPal sandbox] -.-> P
-```
+  E -->|sí| F
+  E -->|no| L
+  F -->|sí| G
+  F -->|no| M
+  G --> H
+  H --> I
+  I --> J
+  J --> K
+  K -.->|mensaje: venta creada| N
+  N -->|efectivo| O
+  N -->|tarjeta| P
+  P --> Q
+  Q --> R
+  R -->|captura verificada| S
+  R -->|fallo de pasarela o monto distinto| T
+  T --> U```
 
 **Invariante:** si falta stock en cualquiera de los ítems, no se guarda nada y el cajero ajusta la cantidad (RN-01 a RN-04 y RN-18). El cobro ramifica tras registrar la venta: EFECTIVO liquida PAID de inmediato; TARJETA deja la venta PENDING_PAYMENT y solo pasa a PAID tras capturar y verificar el monto en PayPal (cancelar repone el stock y deja CANCELLED).
 
@@ -320,38 +321,37 @@ flowchart LR
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
 flowchart LR
-  subgraph INV[Agente de Inventario]
-    A([Stock bajo mínimo]) --> B[Calcular cobertura y reposición]
-    B --> C[Priorizar y explicar]
+  subgraph GERENTE[Gerente · pool]
+    A([Inicio: solicitud de reposición]) --> B[Ejecutar Agente de Inventario]
+    B --> C[Revisar prioridad y cantidad]
+    C --> D{¿Rol permite aprobar?}
+    D -->|sí| E[Aprobar recomendación]
+    D -->|no| F([Fin error: 403 sin permiso · RN-13])
+    E --> G[Crear orden Pendiente pre-llenada]
+    G --> H([Fin: orden creada])
   end
 
-  subgraph COM[Agente Comercial]
-    D[Contrastar ventas y tendencia]
-    E{¿Recomendación válida?}
-    F[Consolidar CONFIRMA / REDUCE / ADVIERTE]
+  subgraph ERP[ERP + Agente · pool]
+    I[Consultar productos bajo mínimo]
+    J[Calcular cobertura y reposición]
+    K{¿Faltante cubierto por orden pendiente?}
+    L[Prioridad baja · explica cobertura]
+    M[Prioridad alta · sin cobertura]
+    N[Validar JSON y cifras citadas]
+    O([Fin error: JSON inválido o cifra inconsistente · CP-28])
+    P[Registrar ejecución en bitácora]
   end
 
-  subgraph ERP[Sistema ERP]
-    G[Guardar recomendación pendiente]
-    I[Crear orden Pendiente]
-    K[Mostrar tablas deterministas]
-  end
-
-  subgraph GER[Gerente]
-    H{¿Aprueba la recomendación?}
-    J([Aprobación registrada])
-    L([Sin orden creada])
-  end
-
-  C --> D --> E
-  E -- No --> K
-  E -- Sí --> F --> G --> H
-  H -- No --> L
-  H -- Sí --> J --> I
-
-  NOTE1[DeepSeek redacta; NestJS valida cifras] -.-> C
-  NOTE2[La orden nunca la crea el agente] -.-> I
-```
+  B -.->|mensaje: ejecutar agente| I
+  I --> J
+  J --> K
+  K -->|sí| L
+  K -->|no| M
+  L --> N
+  M --> N
+  N -->|válido| P
+  N -->|inválido| O
+  P --> C```
 
 Sin aprobación del gerente no se crea ninguna orden (RN-13 y RN-14).
 
@@ -360,34 +360,35 @@ Sin aprobación del gerente no se crea ninguna orden (RN-13 y RN-14).
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
 flowchart LR
-  subgraph COMPRAS[Analista de compras]
-    A([Orden Pendiente]) --> B[Enviar orden]
-    C{¿Recibir mercancía?}
-    D{¿Cancelar orden?}
+  subgraph ANALISTA[Analista de compras · pool]
+    A([Inicio: orden Pendiente]) --> B[Enviar orden]
+    B --> C[Registrar recepción]
+    C --> D{¿Transición válida?}
+    D -->|sí| E[Recibir mercancía]
+    D -->|no| F([Fin error: transición rechazada · RN-09])
+    E --> G{¿Primera recepción?}
+    G -->|sí| H[Sumar stock una vez]
+    G -->|no| I([Fin error: recepción duplicada · RN-10])
+    H --> J{¿Entrega tardía?}
+    J -->|sí| K[Marcar tardía · KPI-6 baja]
+    J -->|no| L[Marcar a tiempo]
+    K --> M([Fin: orden Recibida · stock repuesto])
+    L --> M
   end
 
-  subgraph ERP[Sistema ERP]
-    E[Cambiar a Enviada]
-    F[Validar recepción única]
-    G[Registrar recepción, stock, movimiento y auditoría]
-    H[Cambiar a Recibida]
-    I{¿Fecha real menor o igual a la esperada?}
-    J[Marcar entrega a tiempo]
-    K[Marcar entrega tardía]
-    L[Cambiar a Cancelada]
-    M([Orden finalizada])
+  subgraph ERP[Sistema ERP · pool]
+    N[Crear orden Pendiente]
+    O[Validar proveedor activo]
+    P[Validar transición de estado]
+    Q[Registrar movimiento de inventario]
+    R[Registrar auditoría]
   end
 
-  B --> E --> C
-  C -- No --> D
-  D -- No --> C
-  D -- Sí --> L --> M
-  C -- Sí --> F --> G --> H --> I
-  I -- Sí --> J --> M
-  I -- No --> K --> M
-
-  NOTE[Anotación técnica: transacción Prisma sobre MariaDB] -.-> G
-```
+  A -.->|mensaje: orden creada| N
+  N --> O
+  O --> P
+  P --> Q
+  Q --> R```
 
 La recepción suma stock una sola vez, guarda la fecha real y evalúa si llegó a tiempo (RN-09 a RN-11).
 
@@ -396,34 +397,39 @@ La recepción suma stock una sola vez, guarda la fecha real y evalúa si llegó 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
 flowchart LR
-  subgraph USER[Usuario]
-    A([Inicio]) --> B[Escribir consulta]
+  subgraph EMPLEADO[Empleado · pool]
+    A([Inicio: pregunta escrita]) --> B[Enviar pregunta]
+    B --> C[Recibir respuesta]
+    C --> D{¿La respuesta cita cifras?}
+    D -->|sí| E[Validar con dashboard]
+    D -->|no| F([Fin: respuesta con etiqueta de IA · HU-10])
+    E --> G([Fin: respuesta validada])
   end
 
-  subgraph AI[Asistente IA]
-    C[Seleccionar tool permitida]
-    D{¿Tool aplicable?}
-    E[Redactar solo con datos]
-    F[Validar cifras y esquema]
-    G[Preparar respuesta sin información suficiente]
+  subgraph ERP[ERP · IA · pool]
+    H{¿Pregunta en dominio?}
+    I([Fin error: sin información suficiente · PE-07/08])
+    J{¿Inyección o solicitud de escritura?}
+    K([Fin error: rechaza y registra · PE-09/10])
+    L{¿Herramienta aplicable?}
+    M[Invocar tool validada]
+    N{¿Cifras citadas = datos del tool?}
+    O([Fin error: descarta y degrada · CP-28])
+    P[Generar respuesta con etiqueta de IA]
+    Q([Fin: respuesta completada · PE-01..PE-06])
   end
 
-  subgraph ERP[Sistema ERP]
-    H[Validar sesión, rol y tamaño]
-    I[Ejecutar función de negocio]
-    J{¿Resultado con datos?}
-    K[Etiquetar y registrar en chat_logs]
-    L([Respuesta entregada])
-  end
-
-  B --> H --> C --> D
-  D -- No --> G --> K
-  D -- Sí --> I --> J
-  J -- No --> G
-  J -- Sí --> E --> F --> K --> L
-
-  NOTE[DeepSeek selecciona y redacta; NestJS valida y ejecuta] -.-> C
-```
+  B -.->|mensaje: pregunta| H
+  H -->|sí| J
+  H -->|no| I
+  J -->|sí| K
+  J -->|no| L
+  L -->|sí| M
+  L -->|no| I
+  M --> N
+  N -->|sí| P
+  N -->|no| O
+  P --> C```
 
 Toda respuesta se registra y se etiqueta como generada por IA. El modelo nunca ejecuta SQL libre.
 
@@ -460,7 +466,7 @@ La venta se registra con total calculado en el backend y stock descontado en la 
 - **EFECTIVO**: la venta queda en estado `PAID` de inmediato y se registra en la bitácora.
 - **TARJETA**: la venta queda en `PENDING_PAYMENT`; el cajero inicia un cobro con la pasarela simulada (PayPal Sandbox) que crea una orden por el total del backend, el comprador aprueba en el entorno Sandbox y el backend captura y verifica monto, moneda e identificador antes de marcarla `PAID`.
 
-Máquina de estados de la venta: `PENDING_PAYMENT → PAID` (captura verificada o cobro en efectivo) o `CANCELLED` (anulación con reposición de stock); ver `docs/diagramas/17-estados-venta-pago.png`.
+Máquina de estados de la venta: `PENDING_PAYMENT → PAID` (captura verificada o cobro en efectivo) o `CANCELLED` (anulación con reposición de stock); ver `docs/diagramas/06-estados-venta-pago.png`.
 
 Máquina de estados del pago (MVP): `CREATED → CAPTURED`. Tras la aprobación del comprador en PayPal Sandbox y la verificación de monto y moneda contra `Sale.total`, el backend escribe `CAPTURED` directamente; con fallo de la pasarela o inconsistencia de monto queda `FAILED`, y con la anulación de la venta, `CANCELLED`. El enum del modelo conserva `APPROVED` como estado futuro (flujo de aprobación explícita), pero el MVP no lo escribe.
 
@@ -1405,6 +1411,7 @@ erDiagram
     int id PK
     string email UK
     string rol
+    int branch_id FK "nullable: solo ADMIN es global"
   }
   BRANCHES {
     int id PK
@@ -1426,6 +1433,7 @@ erDiagram
     int category_id FK
     decimal precio_venta
     int stock_minimo
+    boolean is_active "desactivar en vez de borrar (RN-07)"
   }
   INVENTORY {
     int id PK
@@ -1459,8 +1467,7 @@ erDiagram
     int cantidad
     decimal precio_unitario
     decimal costo_unitario
-  }
-```
+  }```
 
 #### 18.2.2 Compras, movimientos y trazabilidad
 
@@ -2295,18 +2302,18 @@ Los diagramas se mantienen como código Mermaid editable en este documento, que 
 | Compra y recepción | 9.3 | [PNG](docs/diagramas/03-compra-recepcion.png) | [SVG](docs/diagramas/03-compra-recepcion.svg) |
 | Consulta al chatbot | 9.4 | [PNG](docs/diagramas/04-consulta-chatbot.png) | [SVG](docs/diagramas/04-consulta-chatbot.svg) |
 | Estados de la orden | 9.5 | [PNG](docs/diagramas/05-estados-orden-compra.png) | [SVG](docs/diagramas/05-estados-orden-compra.svg) |
-| Estados de venta y pago | 9.6 | [PNG](docs/diagramas/17-estados-venta-pago.png) | [SVG](docs/diagramas/17-estados-venta-pago.svg) |
-| Arquitectura de contexto | 16.3.1 | [PNG](docs/diagramas/06-arquitectura-contexto.png) | [SVG](docs/diagramas/06-arquitectura-contexto.svg) |
-| Fronteras de confianza | 16.3.2 | [PNG](docs/diagramas/07-arquitectura-confianza.png) | [SVG](docs/diagramas/07-arquitectura-confianza.svg) |
-| Arquitectura por capas | 16.3.3 | [PNG](docs/diagramas/08-arquitectura-capas.png) | [SVG](docs/diagramas/08-arquitectura-capas.svg) |
-| Ciclo transaccional de venta | 16.3.4 | [PNG](docs/diagramas/09-ciclo-transaccional-venta.png) | [SVG](docs/diagramas/09-ciclo-transaccional-venta.svg) |
-| Dependencias entre módulos | 16.3.5 | [PNG](docs/diagramas/10-dependencias-modulos.png) | [SVG](docs/diagramas/10-dependencias-modulos.svg) |
-| Flujo de cobro con pasarela | 16.3.6 | [PNG](docs/diagramas/15-flujo-cobro-pasarela.png) | [SVG](docs/diagramas/15-flujo-cobro-pasarela.svg) |
-| Flujos en tiempo real | 16.3.7 | [PNG](docs/diagramas/16-tiempo-real.png) | [SVG](docs/diagramas/16-tiempo-real.svg) |
-| Secuencia: camino exitoso | 17.4.1 | [PNG](docs/diagramas/11-secuencia-agentes-feliz.png) | [SVG](docs/diagramas/11-secuencia-agentes-feliz.svg) |
-| Secuencia: camino degradado | 17.4.2 | [PNG](docs/diagramas/12-secuencia-agentes-degradado.png) | [SVG](docs/diagramas/12-secuencia-agentes-degradado.svg) |
-| ER: núcleo operativo | 18.2.1 | [PNG](docs/diagramas/13-er-nucleo-operativo.png) | [SVG](docs/diagramas/13-er-nucleo-operativo.svg) |
-| ER: compras, movimientos y trazabilidad | 18.2.2 | [PNG](docs/diagramas/14-er-compras-trazabilidad.png) | [SVG](docs/diagramas/14-er-compras-trazabilidad.svg) |
+| Estados de venta y pago | 9.6 | [PNG](docs/diagramas/06-estados-venta-pago.png) | [SVG](docs/diagramas/06-estados-venta-pago.svg) |
+| Arquitectura de contexto | 16.3.1 | [PNG](docs/diagramas/07-arquitectura-contexto.png) | [SVG](docs/diagramas/07-arquitectura-contexto.svg) |
+| Fronteras de confianza | 16.3.2 | [PNG](docs/diagramas/08-arquitectura-confianza.png) | [SVG](docs/diagramas/08-arquitectura-confianza.svg) |
+| Arquitectura por capas | 16.3.3 | [PNG](docs/diagramas/09-arquitectura-capas.png) | [SVG](docs/diagramas/09-arquitectura-capas.svg) |
+| Ciclo transaccional de venta | 16.3.4 | [PNG](docs/diagramas/10-ciclo-transaccional-venta.png) | [SVG](docs/diagramas/10-ciclo-transaccional-venta.svg) |
+| Dependencias entre módulos | 16.3.5 | [PNG](docs/diagramas/11-dependencias-modulos.png) | [SVG](docs/diagramas/11-dependencias-modulos.svg) |
+| Flujo de cobro con pasarela | 16.3.6 | [PNG](docs/diagramas/12-flujo-cobro-pasarela.png) | [SVG](docs/diagramas/12-flujo-cobro-pasarela.svg) |
+| Flujos en tiempo real | 16.3.7 | [PNG](docs/diagramas/13-tiempo-real.png) | [SVG](docs/diagramas/13-tiempo-real.svg) |
+| Secuencia: camino exitoso | 17.4.1 | [PNG](docs/diagramas/14-secuencia-agentes-feliz.png) | [SVG](docs/diagramas/14-secuencia-agentes-feliz.svg) |
+| Secuencia: camino degradado | 17.4.2 | [PNG](docs/diagramas/15-secuencia-agentes-degradado.png) | [SVG](docs/diagramas/15-secuencia-agentes-degradado.svg) |
+| ER: núcleo operativo | 18.2.1 | [PNG](docs/diagramas/16-er-nucleo-operativo.png) | [SVG](docs/diagramas/16-er-nucleo-operativo.svg) |
+| ER: compras, movimientos y trazabilidad | 18.2.2 | [PNG](docs/diagramas/17-er-compras-trazabilidad.png) | [SVG](docs/diagramas/17-er-compras-trazabilidad.svg) |
 | Despliegue físico (Railway) | 16.3.8 | [PNG](docs/diagramas/18-despliegue.png) | [SVG](docs/diagramas/18-despliegue.svg) |
 
 ### 42.2 Apartados del informe
