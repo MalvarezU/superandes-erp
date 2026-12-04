@@ -1396,7 +1396,6 @@ El modelo se divide en dos vistas para que cada una quepa legible en una página
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#e8f0fe","primaryTextColor":"#172033","primaryBorderColor":"#4f6db8","lineColor":"#64748b","secondaryColor":"#eef7f2","tertiaryColor":"#fff7e6"},"flowchart":{"htmlLabels":true,"curve":"basis"},"sequence":{"useMaxWidth":true,"wrap":true},"gantt":{"useMaxWidth":true,"barHeight":28,"fontSize":14,"todayMarker":"off"}}}%%
 erDiagram
-  direction LR
   USERS ||--o{ SALES : registra
   BRANCHES ||--o{ INVENTORY : contiene
   BRANCHES ||--o{ SALES : vende
@@ -1433,7 +1432,7 @@ erDiagram
     int category_id FK
     decimal precio_venta
     int stock_minimo
-    boolean is_active "desactivar en vez de borrar (RN-07)"
+    bool is_active "desactivar en vez de borrar (RN-07)"
   }
   INVENTORY {
     int id PK
@@ -1448,7 +1447,7 @@ erDiagram
     int user_id FK
     datetime fecha
     decimal total
-    string estado "PENDING_PAYMENT|PAID|CANCELLED"
+    string estado "PENDING_PAYMENT/PAID/CANCELLED"
   }
   PAYMENTS {
     int id PK
@@ -1458,7 +1457,7 @@ erDiagram
     string captura
     decimal monto
     string moneda
-    string estado "CREATED|APPROVED|CAPTURED|FAILED|CANCELLED"
+    string estado "CREATED/APPROVED/CAPTURED/FAILED/CANCELLED"
   }
   SALE_ITEMS {
     int id PK
@@ -1552,8 +1551,7 @@ erDiagram
     int total_tokens
     decimal cost_usd
     datetime fecha
-  }
-```
+  }```
 
 **Leyenda:** `PK` clave primaria, `FK` clave foránea, `UK` clave única; `||--o{` representa una relación uno a muchos.
 
