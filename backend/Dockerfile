@@ -1,0 +1,18 @@
+FROM node:24-slim
+
+WORKDIR /app
+
+# Install dependencies (including devDeps for build)
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# Copy source
+COPY . .
+
+# Generate Prisma client and build
+RUN npx prisma generate && npx nest build
+
+# Run migrations and start
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]
+
+EXPOSE 3001
