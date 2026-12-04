@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  HttpCode,
   HttpStatus,
   Param,
   ParseIntPipe,
@@ -40,6 +41,7 @@ export class PaymentsController {
   }
 
   @Post(':id/payments/capture')
+  @HttpCode(200)
   @ApiOperation({ summary: 'Capture a PayPal order for a pending sale' })
   @ApiResponse({ status: 200, description: 'Payment captured' })
   capture(
@@ -50,6 +52,7 @@ export class PaymentsController {
   }
 
   @Post(':id/payments/cash')
+  @HttpCode(200)
   @ApiOperation({ summary: 'Settle a pending sale in cash' })
   @ApiResponse({ status: 200, description: 'Sale paid in cash' })
   cash(

@@ -47,6 +47,7 @@ export interface LlmCompleteInput {
   maxTokens?: number;
   temperature?: number;
   toolChoice?: 'auto' | 'none' | 'required';
+  responseFormat?: { type: 'json_object' | 'text' };
 }
 
 @Injectable()
@@ -103,6 +104,7 @@ export class DeepSeekClient {
         tool_choice: input.toolChoice ?? (input.tools?.length ? 'auto' : undefined),
         max_tokens: input.maxTokens ?? 2000,
         temperature: input.temperature ?? 0.2,
+        ...(input.responseFormat ? { response_format: input.responseFormat } : {}),
       });
 
       const choice = response.choices?.[0];

@@ -85,7 +85,8 @@ export class InventoryAgentService {
             { role: 'system', content: this.systemPrompt },
             { role: 'user', content: JSON.stringify(data) },
           ],
-          maxTokens: 2000,
+          maxTokens: 4000,
+          responseFormat: { type: 'json_object' },
         });
         this.logger.warn(
           `Inventory raw (finish=${completion.finishReason}, tokens=${completion.usage.completionTokens}): ${(completion.content ?? '').slice(0, 500)}`,

@@ -259,9 +259,11 @@ describeDatabase('Reports overview phase 2 (database e2e)', () => {
       categoryName: expect.any(String),
       revenue: expect.any(Number),
       cost: expect.any(Number),
+      inventoryCost: expect.any(Number),
       margin: expect.any(Number),
       marginPercent: expect.any(Number),
       quantity: expect.any(Number),
+      turnover: expect.any(Number),
     });
     expect(body.branchPerformance[0]).toEqual({
       branchId: expect.any(Number),

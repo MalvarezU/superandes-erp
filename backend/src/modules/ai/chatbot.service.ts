@@ -146,7 +146,6 @@ export class ChatbotService {
         if (!finalText) {
           throw new Error('Empty LLM response');
         }
-
         // Validate cited figures
         const valid = this.validateCitedNumbers(finalText, toolResults.map((t) => t.result));
         if (!valid) {

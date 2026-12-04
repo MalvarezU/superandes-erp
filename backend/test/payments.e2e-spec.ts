@@ -232,7 +232,7 @@ describeDatabase('Payments acceptance (database e2e)', () => {
 
   it('cashier of another branch -> not found', async () => {
     // create sale in branch 2 as manager of centro
-    const managerCentroLogin = await login('manager.centro@superandes.test');
+    const managerCentroLogin = await login('manager.laureles@superandes.test');
     // need product inventory in branch 2 exists; use direct sale with branchId 2
     const created = await request(app.getHttpServer())
       .post('/api/v1/sales')
