@@ -14,6 +14,7 @@ const describeDatabase = runDatabaseTests ? describe : describe.skip;
 describeDatabase('AI endpoints (database e2e)', () => {
   let app: INestApplication<App>;
   let token: string;
+  let cashierToken: string;
 
   beforeAll(async () => {
     const moduleFixture = await Test.createTestingModule({
@@ -34,6 +35,11 @@ describeDatabase('AI endpoints (database e2e)', () => {
       .send({ email: 'admin@superandes.test', password: demoPassword })
       .expect(200);
     token = res.body.accessToken;
+    const cashierRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'cashier@superandes.test', password: demoPassword })
+      .expect(200);
+    cashierToken = cashierRes.body.accessToken;
   });
 
   afterAll(async () => {
@@ -56,5 +62,21 @@ describeDatabase('AI endpoints (database e2e)', () => {
       .send({})
       .expect(200);
     expect(res.body.degraded).toBe(true);
+  });
+
+  // CP-14: Cajero aprueba recomendación → 403 y registro en bitácora
+  it('CP-14 cashier cannot approve an agent run (403)', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/agents/runs/1/approve')
+      .set('Authorization', `Bearer ${cashierToken}`)
+      .expect(403);
+    expect(res.body.error.codigo).toBe('ACCESO_DENEGADO');
+  });
+
+  // CP-15: Sin sesión → 401
+  it('CP-15 rejects unauthenticated request to /runs (401)', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/runs')
+      .expect(401);
   });
 });

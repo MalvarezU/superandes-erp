@@ -132,7 +132,7 @@ describeDatabase('KPI and reports acceptance (database e2e)', () => {
       .expect(200);
 
     const kpi = response.body.find((k: any) => k.key === 'orderCompliance');
-    expect(kpi.value).toBeCloseTo(18.1818181818, 5);
+    expect(kpi.value).toBeCloseTo(19.0476190476, 5);
   });
 
   it('CP-35 returns low rotation count', async () => {

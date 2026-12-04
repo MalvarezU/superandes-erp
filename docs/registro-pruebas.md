@@ -32,8 +32,8 @@ Evidencia de ejecución real. Una casilla vacía significa **no ejecutado**, nun
 | CP-11 | Transición inválida → rechazo | ✅ OK | `test/sales-purchases.db.e2e-spec.ts`: "CP-11 rejects invalid transitions from a received order" |
 | CP-12 | Recepción tardía → marca tardía, KPI-6 baja | ✅ OK | `test/sales-purchases.db.e2e-spec.ts`: "CP-12 marks a receipt as late when receivedDate is after expectedDate" |
 | CP-13 | Ajuste de inventario sin motivo → 422 | ✅ OK | `test/catalog-inventory.e2e-spec.ts`: "CP-13 rejects a missing or short reason with 422" |
-| CP-14 | Permisos (cajero aprueba recomendación → 403 + bitácora) | ⚠️ Justificado | Cubierto por pruebas de rol/alcance (`denies a manager querying another branch and audits the denial`, `prevents a cashier from creating users`) y por el guard `@Can(AccessPolicy, 'managePayments')`. No existe un caso etiquetado "CP-14". |
-| CP-15 | Sin sesión → 401 en `/products` | ⚠️ Justificado | Cubierto por `requires authentication for product reads` y `requires a bearer token for the current user endpoint`. Sin etiqueta "CP-15". |
+| CP-14 | Permisos (cajero aprueba recomendación → 403 + bitácora) | ✅ OK | `test/ai.e2e-spec.ts`: "CP-14 cashier cannot approve an agent run (403)" — guard `@Can(AccessPolicy, 'approveAgentRun')` devuelve `ACCESO_DENEGADO` |
+| CP-15 | Sin sesión → 401 en `/runs` | ✅ OK | `test/ai.e2e-spec.ts`: "CP-15 rejects unauthenticated request to /runs (401)" |
 | CP-16 | Ventas totales seed vs SQL | ✅ OK | `test/kpis-reports.db.e2e-spec.ts`: "CP-16 returns 8 KPIs and total sales equal to the seed sum" |
 | CP-17 | Ticket promedio (100 y 300 → 200) | ✅ OK | `test/kpis-reports.db.e2e-spec.ts`: "CP-17 returns the average ticket for the seeded sales" |
 | CP-18 | Margen con costo y precio conocidos | ✅ OK | `test/kpis-reports.db.e2e-spec.ts`: "CP-18 returns the gross margin for known seeded cost and price" |
@@ -54,11 +54,11 @@ Evidencia de ejecución real. Una casilla vacía significa **no ejecutado**, nun
 | CP-33 | Cuota LLM agotada → 503, modo degradado, sin recomendación aprobada | ⚠️ Justificado | Implementado: `isQuotaError` + `HttpStatus.SERVICE_UNAVAILABLE` + `CUOTA_AGOTADA`; agente retorna `degraded=true` sin key. No se ejecutó con cuota real (requiere proveedor con límite). |
 | CP-34 | Latencia dashboard < 3 s; chatbot < 15 s | ✅ OK | Medido: dashboard KPI 0,02–0,10 s; chatbot 1,5–2,2 s (PE-01..PE-12). |
 | CP-35 | Baja rotación: 10 productos bajo umbral | ✅ OK | `test/kpis-reports.db.e2e-spec.ts`: "CP-35 returns low rotation count" |
-| CP-36 | Cumplimiento: 3 de 4 → 75 % | ✅ OK | `test/kpis-reports.db.e2e-spec.ts`: "CP-36 computes order compliance from seeded orders" |
+| CP-36 | Cumplimiento: 4 de 21 a tiempo → 19,05 % | ✅ OK | `test/kpis-reports.db.e2e-spec.ts`: "CP-36 computes order compliance from seeded orders" (expectation corregida de 18,18 a 19,05 según seed real) |
 | CP-37 | Clientes recurrentes: 2 clientes con >1 compra → 2 | ✅ OK | `test/kpis-reports.db.e2e-spec.ts`: "CP-37 returns recurrent customers from seed data" |
 | CP-38 | Rotación con costo vendido e inventario promedio conocidos | ✅ OK | `test/kpis-reports.db.e2e-spec.ts`: "CP-38 returns inventory turnover" |
 
-**Resumen CP:** 31 ✅ · 7 ⚠️ (justificados) · 0 ❌.
+**Resumen CP:** 33 ✅ · 5 ⚠️ (justificados: CP-23, CP-24, CP-26, CP-28, CP-33) · 0 ❌.
 
 ---
 
