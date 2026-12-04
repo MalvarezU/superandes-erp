@@ -318,7 +318,8 @@ flowchart LR
   Q --> R
   R -->|captura verificada| S
   R -->|fallo de pasarela o monto distinto| T
-  T --> U```
+  T --> U
+```
 
 **Invariante:** si falta stock en cualquiera de los ítems, no se guarda nada y el cajero ajusta la cantidad (RN-01 a RN-04 y RN-18). El cobro ramifica tras registrar la venta: EFECTIVO liquida PAID de inmediato; TARJETA deja la venta PENDING_PAYMENT y solo pasa a PAID tras capturar y verificar el monto en PayPal (cancelar repone el stock y deja CANCELLED).
 
@@ -359,7 +360,8 @@ flowchart LR
   M --> N
   N -->|válido| P
   N -->|inválido| O
-  P --> C```
+  P --> C
+```
 
 Sin aprobación del gerente no se crea ninguna orden (RN-13 y RN-14).
 
@@ -396,7 +398,8 @@ flowchart LR
   N --> O
   O --> P
   P --> Q
-  Q --> R```
+  Q --> R
+```
 
 La recepción suma stock una sola vez, guarda la fecha real y evalúa si llegó a tiempo (RN-09 a RN-11).
 
@@ -437,7 +440,8 @@ flowchart LR
   M --> N
   N -->|sí| P
   N -->|no| O
-  P --> C```
+  P --> C
+```
 
 Toda respuesta se registra y se etiqueta como generada por IA. El modelo nunca ejecuta SQL libre.
 
@@ -831,7 +835,8 @@ flowchart LR
   CROSS -.-> APPLICATION
   CROSS -.-> INFRASTRUCTURE
   PR --> DB
-  LLM -.->|Sin acceso directo| DB```
+  LLM -.->|Sin acceso directo| DB
+```
 
 **Lectura:** los controllers solo traducen HTTP; los servicios coordinan casos de uso; el dominio protege invariantes; Prisma implementa los contratos; DeepSeek solo se comunica con el orquestador de IA.
 
@@ -1105,7 +1110,8 @@ flowchart LR
   BE -->|OAuth2 client credentials · sandbox| PP
 
   classDef externo fill:#fff7e6,stroke:#b8860b,color:#172033
-  class DS,PP externo```
+  class DS,PP externo
+```
 
 **Lectura:** el navegador del usuario accede al frontend (SPA Next.js) por HTTPS; el frontend llama al backend por HTTPS + JWT. El backend accede a MariaDB por la red privada de Railway (`mariadb.railway.internal:3306`, no expuesta a Internet) y a los dos servicios externos (DeepSeek para IA, PayPal Sandbox para cobro con tarjeta). Las credenciales viven en variables de entorno de Railway, nunca en el repositorio. El backend corre en una imagen Docker (`backend/Dockerfile`) con `node:24-slim`, `npm ci`, `prisma generate`, `nest build`, `prisma db push` y `node dist/main.js`; el frontend corre con Nixpacks (auto-detect Next.js). Los WebSockets del tablero usan el namespace `/ops` con handshake JWT y rooms decididos por el servidor (`branch:{id}` o `global`).
 
@@ -1293,7 +1299,8 @@ sequenceDiagram
         C-->>PM: Venta anulada
       end
     end
-  end```
+  end
+```
 
 #### 17.4.2 Camino degradado y validación fallida
 
@@ -1344,7 +1351,8 @@ sequenceDiagram
     SVC->>DB: SELECT últimas 50
     SVC-->>TB: 200 listas
     TB->>TB: mergeBoardCards<br/>mezcla sin duplicados
-  end```
+  end
+```
 
 ### 17.5 Transparencia y uso responsable
 
@@ -1503,7 +1511,8 @@ erDiagram
     int cantidad
     decimal precio_unitario
     decimal costo_unitario
-  }```
+  }
+```
 
 #### 18.2.2 Compras, movimientos y trazabilidad
 
@@ -1588,7 +1597,8 @@ erDiagram
     int total_tokens
     decimal cost_usd
     datetime fecha
-  }```
+  }
+```
 
 **Leyenda:** `PK` clave primaria, `FK` clave foránea, `UK` clave única; `||--o{` representa una relación uno a muchos.
 
