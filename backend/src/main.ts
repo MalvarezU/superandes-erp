@@ -8,7 +8,8 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   configureApp(app);
   app.enableShutdownHooks();
-  const port = app.get(ConfigService).getOrThrow<number>('BACKEND_PORT');
+  const configPort = app.get(ConfigService).get<number>('BACKEND_PORT');
+  const port = Number(process.env.PORT) || configPort || 3001;
   await app.listen(port, '0.0.0.0');
 }
 
