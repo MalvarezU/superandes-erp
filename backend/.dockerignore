@@ -5,3 +5,4 @@ src/generated
 .env.local
 *.log
 *.tsbuildinfo
+!prisma/migrations/**/*.sql
