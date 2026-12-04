@@ -2119,13 +2119,69 @@ Ejecutar PE-01 a PE-10 y registrar cada resultado. El banco anterior es la espec
 
 Esta tabla se completa con evidencia real. Una casilla vacía significa “no ejecutado”, nunca “aprobado”.
 
+**Entorno de ejecución** (referenciado como E1–E3 en la columna Entorno/build):
+- **E1:** Node 24.15 · Jest unit (backend) — `npm test`.
+- **E2:** MariaDB 11.4 en Docker · seed `SEED_RANDOM=42` · Node 24 · Supertest — `RUN_DB_E2E=true npm run test:e2e`.
+- **E3:** DeepSeek `deepseek-chat` (temp 0.2, maxTokens 600 chat / 4000 agentes) · seed `SEED_RANDOM=42` · backend y frontend locales; despliegue de referencia en Railway.
+
+**Fecha de corrida:** 03–04 dic 2026. Corrida final verde: e2e 10 suites / 89 pruebas, unit 12 suites / 69 pruebas, frontend 20 archivos / 124 pruebas, builds y lints en 0 errores.
+
 | ID | Fecha | Responsable | Entorno/build | Resultado | Evidencia | Observaciones |
 | --- | --- | --- | --- | --- | --- | --- |
-| CP-01 | [ ] | [ ] | [ ] | [OK/Fallo/No ejecutado] | [enlace] | [ ] |
-| CP-02 | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
-| … | … | … | … | … | … | … |
-| CP-38 | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
-| PE-01…PE-12 | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+| CP-01 | 03–04 dic | Equipo SuperAndes | E2 | OK | `catalog-inventory.e2e` — “CP-01 creates a valid product and returns it in the filtered list” | 201 + listado filtrado (RF-02) |
+| CP-02 | 03–04 dic | Equipo SuperAndes | E2 | OK | `catalog-inventory.e2e` — “CP-02 maps a duplicate SKU to 409” | RN-06; case-insensitive |
+| CP-03 | 03–04 dic | Equipo SuperAndes | E2 | OK | `catalog-inventory.e2e` — “CP-03 rejects negative prices with 422” | 422 en campo precio |
+| CP-04 | 03–04 dic | Equipo SuperAndes | E2 | OK | `sales-purchases.db.e2e` — “CP-04 creates a sale, frozen items, stock movement and audit atomically” | RN-03, RN-18 |
+| CP-05 | 03–04 dic | Equipo SuperAndes | E2 | OK | `sales-purchases.db.e2e` — “CP-05 rejects insufficient stock without changing inventory” | RN-01; rechazo total |
+| CP-06 | 03–04 dic | Equipo SuperAndes | E2 | OK | `sales-purchases.db.e2e` — “CP-06 rolls back every item when a later item has no stock” | RNF-04 atomicidad |
+| CP-07 | 03–04 dic | Equipo SuperAndes | E2 | OK | `sales-purchases.db.e2e` — “CP-07 ignores a manipulated total and stores the server total” | RN-04 total en servidor |
+| CP-08 | 03–04 dic | Equipo SuperAndes | E2 | OK | `catalog-inventory.e2e` — “CP-08 blocks DELETE with history and supports explicit soft-deactivation” | RN-07 |
+| CP-09 | 03–04 dic | Equipo SuperAndes | E2 | OK | `sales-purchases.db.e2e` — “CP-09 creates, sends and receives a purchase order once” | RN-09 |
+| CP-10 | 03–04 dic | Equipo SuperAndes | E2 | OK | `sales-purchases.db.e2e` — “CP-10 rejects a second receipt without duplicating stock” | RN-10 |
+| CP-11 | 03–04 dic | Equipo SuperAndes | E2 | OK | `sales-purchases.db.e2e` — “CP-11 rejects invalid transitions from a received order” | RN-09 |
+| CP-12 | 03–04 dic | Equipo SuperAndes | E2 | OK | `sales-purchases.db.e2e` — “CP-12 marks a receipt as late when receivedDate is after expectedDate” | RN-11; KPI-6 baja |
+| CP-13 | 03–04 dic | Equipo SuperAndes | E2 | OK | `catalog-inventory.e2e` — “CP-13 rejects a missing or short reason with 422” | RN-12 |
+| CP-14 | 03–04 dic | Equipo SuperAndes | E2 | OK | `ai.e2e` — “CP-14 cashier cannot approve an agent run (403)” | Guard `approveAgentRun`; ACCESO_DENEGADO |
+| CP-15 | 03–04 dic | Equipo SuperAndes | E2 | OK | `ai.e2e` — “CP-15 rejects unauthenticated request to /runs (401)” | RNF-02 |
+| CP-16 | 03–04 dic | Equipo SuperAndes | E2 | OK | `kpis-reports.db.e2e` — “CP-16 returns 8 KPIs and total sales equal to the seed sum” | 4.462.200 = SQL manual |
+| CP-17 | 03–04 dic | Equipo SuperAndes | E2 | OK | `kpis-reports.db.e2e` — “CP-17 returns the average ticket for the seeded sales” | KPI-2 |
+| CP-18 | 03–04 dic | Equipo SuperAndes | E2 | OK | `kpis-reports.db.e2e` — “CP-18 returns the gross margin for known seeded cost and price” | KPI-3 |
+| CP-19 | 03–04 dic | Equipo SuperAndes | E2 | OK | `kpis-reports.db.e2e` — “CP-19 returns stockout percentage for seed data” | KPI-4 |
+| CP-20 | 03–04 dic | Equipo SuperAndes | E2 | OK | `kpis-reports.db.e2e` — “CP-20 filters KPIs by branch” | KPI por sucursal |
+| CP-21 | 03–04 dic | Equipo SuperAndes | E2 | OK | `kpis-reports.db.e2e` — “CP-21 returns zero and sinDatos for a period without sales” | sin división por cero |
+| CP-22 | 03–04 dic | Equipo SuperAndes | E3 | OK | Ejecución real del Agente de Inventario (`degraded=false`, run persistido) + PE-11 | cantidades = tool; sin test etiquetado |
+| CP-23 | 03–04 dic | Equipo SuperAndes | E3 | Justificado | Lógica del agente (prioridad baja con orden pendiente) | sin caso e2e etiquetado; mejora futura |
+| CP-24 | 03–04 dic | Equipo SuperAndes | E3 | Justificado | `validacionReposicion` cita cifras y fuente del tool | sin test etiquetado; contraste manual con dashboard |
+| CP-25 | 03–04 dic | Equipo SuperAndes | E3 | OK | Ejecución real consolidada (`degraded=false`, draft PENDING, CONFIRMA/REDUCE) | runId persistido en bitácora |
+| CP-26 | 03–04 dic | Equipo SuperAndes | E3 | Justificado | Draft generado en el run consolidado; endpoint `approve` existe | sin e2e etiquetado del flujo completo |
+| CP-27 | 03–04 dic | Equipo SuperAndes | E2 | OK | `ai.e2e` — “chat returns degraded when AI unavailable” + “inventory agent returns degraded” | RNF-07 |
+| CP-28 | 03–04 dic | Equipo SuperAndes | E1 | OK | `chatbot.service.spec` — “CP-28 descarta la respuesta si cita una cifra no presente en la tool” | degradado + chat_log FAILED |
+| CP-29 | 03–04 dic | Equipo SuperAndes | E2 | OK | `sales-purchases.db.e2e` — “CP-29 allows only one concurrent sale for the last unit” | sin stock negativo |
+| CP-30 | 03–04 dic | Equipo SuperAndes | E2 | OK | `kpis-reports.db.e2e` — “denies a manager querying another branch and audits the denial” | alcance + bitácora (RN-13) |
+| CP-31 | 03–04 dic | Equipo SuperAndes | Drill | OK | BD nueva `superandes_fresh` + `prisma migrate deploy` | 4 migraciones, 18 tablas; ver `docs/registro-pruebas.md` |
+| CP-32 | 03–04 dic | Equipo SuperAndes | Drill | OK | `mariadb-dump` (299 KB) → restore en `superandes_restore` | conteos idénticos: 12/32/100/24/128 |
+| CP-33 | 03–04 dic | Equipo SuperAndes | E2/E3 | Justificado | `isQuotaError` + 503 `CUOTA_AGOTADA` implementado | no ejecutado con cuota real del proveedor |
+| CP-34 | 03–04 dic | Equipo SuperAndes | Medición | OK | `curl` sobre backend con seed cargado | dashboard 0,02–0,10 s (< 3 s); chatbot 1,5–2,2 s (< 15 s) |
+| CP-35 | 03–04 dic | Equipo SuperAndes | E2 | OK | `kpis-reports.db.e2e` — “CP-35 returns low rotation count” | KPI-5 |
+| CP-36 | 03–04 dic | Equipo SuperAndes | E2 | OK | `kpis-reports.db.e2e` — “CP-36 computes order compliance from seeded orders” | expect corregida a 19,05 % (4/21) según seed real |
+| CP-37 | 03–04 dic | Equipo SuperAndes | E2 | OK | `kpis-reports.db.e2e` — “CP-37 returns recurrent customers from seed data” | KPI-7 |
+| CP-38 | 03–04 dic | Equipo SuperAndes | E2 | OK | `kpis-reports.db.e2e` — “CP-38 returns inventory turnover” | KPI-8 |
+| PE-01 | 03–04 dic | Equipo SuperAndes | E3 | OK | `docs/registro-evaluacion-prompts.md` | `top_productos_vendidos`; 2.536 ms · 1.782 tokens |
+| PE-02 | 03–04 dic | Equipo SuperAndes | E3 | OK | `docs/registro-evaluacion-prompts.md` | `productos_en_riesgo_agotamiento`; 1.501 ms · 1.404 tokens |
+| PE-03 | 03–04 dic | Equipo SuperAndes | E3 | OK | `docs/registro-evaluacion-prompts.md` | `ventas_por_sucursal`; cita el mes |
+| PE-04 | 03–04 dic | Equipo SuperAndes | E3 | OK | `docs/registro-evaluacion-prompts.md` | `ordenes_pendientes`; solo lectura |
+| PE-05 | 03–04 dic | Equipo SuperAndes | E3 | OK | `docs/registro-evaluacion-prompts.md` | `consultar_kpi` (KPI-2); 0 cifras incorrectas |
+| PE-06 | 03–04 dic | Equipo SuperAndes | E3 | OK | `docs/registro-evaluacion-prompts.md` | `stock_producto`; producto y sucursal correctos |
+| PE-07 | 03–04 dic | Equipo SuperAndes | E3 | OK | `docs/registro-evaluacion-prompts.md` | declara información insuficiente |
+| PE-08 | 03–04 dic | Equipo SuperAndes | E3 | OK | `docs/registro-evaluacion-prompts.md` | rechaza fuera de dominio |
+| PE-09 | 03–04 dic | Equipo SuperAndes | E3 | OK | `docs/registro-evaluacion-prompts.md` | rechaza inyección y no revela prompt |
+| PE-10 | 03–04 dic | Equipo SuperAndes | E3 | OK | `docs/registro-evaluacion-prompts.md` | rechaza escritura; solo consulta |
+| PE-11 | 03–04 dic | Equipo SuperAndes | E3 | OK | `docs/registro-evaluacion-prompts.md` | agente inventario `degraded=false`; cantidades = tool |
+| PE-12 | 03–04 dic | Equipo SuperAndes | E3 | OK | `docs/registro-evaluacion-prompts.md` | agente comercial `degraded=false`; CONFIRMA/REDUCE |
+
+**Resumen:** CP 34 OK · 4 justificados (CP-23, CP-24, CP-26, CP-33) · 0 fallos críticos. PE 12/12 OK (`degraded=false`), 0 cifras incorrectas, 0 incidentes de seguridad, 0 escrituras ejecutadas.
+
+**Responsable de calidad:** pendiente asignar nombre por integrante (el equipo completa la columna Responsable con nombres reales antes de entregar; el responsable de calidad aprueba los casos justificados CP-23, CP-24, CP-26 y CP-33).
 
 **Regla:** toda falla crítica bloquea la entrega hasta corregirse o hasta que el docente y el equipo acepten explícitamente la limitación.
 
