@@ -1776,7 +1776,7 @@ Todas devuelven JSON con `datos`, `periodo`, `filtros` y `generado_en`.
 | --- | --- | --- | --- | --- |
 | ADR-001 | React + FastAPI + SQLAlchemy | Reemplazada por ADR-010 y ADR-011 | Propuesta inicial de v1.0 | Se conserva solo como historial |
 | ADR-002 | SQLite para demo; PostgreSQL como objetivo | Descartada | El equipo seleccionó MariaDB | No aplica al stack actual |
-| ADR-003 | DeepSeek API como proveedor LLM | Propuesta | API compatible con OpenAI y function calling | Modelo exacto y precio se cierran tras PE-01 a PE-12 |
+| ADR-003 | DeepSeek API como proveedor LLM | Aceptada | API compatible con OpenAI y function calling | Modelo `deepseek-chat`, verificado con PE-01 a PE-12 (12/12 aprobados, 0 cifras incorrectas) |
 | ADR-004 | Tools de IA de solo lectura | Aceptada | Reduce escritura autónoma e inyección | Toda compra requiere acción humana |
 | ADR-005 | Un único módulo de cálculo de KPI | Aceptada | Evita cifras distintas entre UI y agentes | Todos los consumidores usan el mismo servicio |
 | ADR-006 | Aprobación humana antes de crear orden | Aceptada | Control de negocio y trazabilidad | Existe estado Pendiente de aprobación |
@@ -2096,9 +2096,9 @@ Una funcionalidad está terminada cuando:
 
 | # | Decisión | Estado | Definición o siguiente paso | Responsable | Fecha máxima | Impacto |
 | --- | --- | --- | --- | --- | --- | --- |
-| D-01 | Proveedor y modelo LLM | Tentativo | DeepSeek API; cerrar modelo exacto tras `PE-01` a `PE-12` | I4 | 29 nov | ADR-003, costo y evaluación |
+| D-01 | Proveedor y modelo LLM | Cerrada | DeepSeek API, modelo `deepseek-chat`, verificado con PE-01 a PE-12 (12/12 aprobados, 0 cifras incorrectas, 0 incidentes de seguridad) | I4 | 29 nov | ADR-003, costo y evaluación |
 | D-02 | Base de datos y ORM | Cerrada | MariaDB + Prisma | I2 | 28 nov | ADR-011, instalación y respaldo |
-| D-03 | Despliegue | Abierta | Local o nube; se recomienda local para la demo | I1/I2 | 30 nov | README y credenciales |
+| D-03 | Despliegue | Cerrada | Local con Docker Compose (MariaDB) + npm; nube queda como trabajo futuro (Could) | I1/I2 | 30 nov | README y credenciales |
 | D-04 | Parámetros de reposición | Abierta | Umbral 10 unidades; 3 días de seguridad; días objetivo | I1/I4 | 29 nov | KPI-5 y agentes |
 | D-05 | Herramienta de IA por integrante | Abierta | Cursor, Windsurf, Google Antigravity, GitHub Copilot, Replit u otra | Todos | 28 nov | Historial de prompts |
 | D-06 | Nombres y roles definitivos | Abierta | Cuatro o cinco integrantes | I1 | 28 nov | Preguntas probables del docente |
