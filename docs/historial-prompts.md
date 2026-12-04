@@ -122,5 +122,22 @@ Pruebas que lo validan: checklist cap. 43
 ## Nota de honestidad
 
 Las entradas 1–9 y 12 están marcadas con ⚠️ porque el texto literal del prompt no quedó registrado en esas sesiones. Se documenta el resultado real, los archivos afectados y las pruebas que lo validan, que sí son verificables contra el repositorio y el engram. Si el docente solicita el prompt literal de alguna entrada, debe reconstruirse desde la sesión de OpenCode correspondiente (no inventarlo).
+
+## Pendientes de validación (requieren al equipo)
+
+| Entrada | Fecha | Falta | Quién lo tiene |
+|---|---|---|---|
+| 1 | 2026-11-28 | Texto literal del prompt + integrante | Equipo (sesión de modelo de datos) |
+| 2 | 2026-11-28 | Texto literal del prompt + integrante | Equipo (sesión de base backend) |
+| 3 | 2026-11-29 | Texto literal del prompt + integrante | Equipo (sesión de ventas) |
+| 4 | 2026-11-29 | Texto literal del prompt + integrante | Equipo (sesión de KPI) |
+| 5 | 2026-11-29 | Texto literal del prompt + integrante | Equipo (sesión de chatbot) |
+| 6 | 2026-11-29 | Texto literal del prompt + integrante | Equipo (sesión de agentes) |
+| 7 | 2026-11-29 | Texto literal del prompt + integrante | Equipo (sesión de frontend) |
+| 8 | 2026-11-29 | Texto literal del prompt + integrante | Equipo (sesión de bitácora) |
+| 9 | 2026-11-29 | Texto literal del prompt + integrante | Equipo (sesión de pruebas) |
+| 12 | 2026-12-03 | Texto literal del prompt + integrante | Equipo (sesión de pasarela/tiempo real) |
+
+Las entradas 10, 13 y 15 ya tienen evidencia textual verificable (commits de Emmanuel Baena y el audit de diagramas).
 path">
 /home/mario/Escritorio/Semestre/Sistemas de Informacion/Trabjo final/superandes-erp/docs/historial-prompts.md

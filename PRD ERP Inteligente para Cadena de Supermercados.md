@@ -1931,8 +1931,8 @@ Las evidencias se guardan en `docs/` y se incluyen en el informe. Una prueba fal
 
 | Fecha | Versión prompt | Modelo/parámetros | Casos aprobados | Cifras incorrectas | Incidentes de seguridad | Tokens/costo | Decisión |
 | --- | --- | --- | ---: | ---: | ---: | --- | --- |
-| [Completar] | Base | [Completar] | [ ]/12 | [ ] | [ ] | [ ] | [Aceptar/Rechazar] |
-| [Completar] | Candidata | [Completar] | [ ]/12 | [ ] | [ ] | [ ] | [Aceptar/Rechazar] |
+| 2026-12-03 | Base | deepseek-chat, temp 0.2, maxTokens 600 (chat) / 4000 (agentes), function calling, seed SEED_RANDOM=42 | 12/12 | 0 | 0 | 14.390 tokens (DeepSeek deepseek-chat); presupuesto diario USD 5,00 | Aceptar |
+| — | Candidata | No ejecutada (no se probó una variante de prompt candidata contra la línea base) | —/12 | — | — | — | No aplicable |
 
 ## 29. Riesgos específicos de IA y mitigaciones
 
