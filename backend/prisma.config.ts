@@ -3,13 +3,9 @@ import { defineConfig } from 'prisma/config';
 
 config({ path: ['.env', '../.env'] });
 
-const databaseUrl = process.env.DATABASE_URL;
-
-if (!databaseUrl) {
-  throw new Error(
-    'DATABASE_URL is required. Copy .env.example to .env before running Prisma.',
-  );
-}
+const databaseUrl =
+  process.env.DATABASE_URL ||
+  'mysql://superandes:superandes_dev_password@127.0.0.1:3306/superandes';
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
