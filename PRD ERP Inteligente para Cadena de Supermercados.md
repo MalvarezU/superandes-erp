@@ -6,9 +6,17 @@
 **Fecha:** 28 de noviembre de 2026  
 **Fecha límite de entrega:** 4 de diciembre de 2026  
 **Fuente normativa:** `TRABAJO FINAL DE SEMESTRE.pdf`  
-**Equipo:** [Nombres de los integrantes]
+**Equipo:** **Mario Andrés Alvarez Isaza**     
 
-> **Propósito.** Este documento reúne el PRD, el diseño técnico, el aseguramiento de la calidad y la gestión de la entrega. Responde qué se construye y por qué, cómo se construye, cómo se comprueba que funciona y quién hace qué, cuándo y qué se entrega.
+**Emmanuel Baena Usma**
+
+**Jorge Arturo Saraz Duque**
+
+**Santiago Correa Marulanda**
+
+**Julio César Correa Ocampo**
+
+
 
 ---
 
@@ -2420,5 +2428,4 @@ La arquitectura, el ER y la secuencia de agentes deben insertarse en los apartad
 ---
 
 *Documento vivo: se actualiza cada vez que el equipo cambia el alcance, una decisión, una prueba o una evidencia, registrando el cambio en el capítulo 44.*
-
 
