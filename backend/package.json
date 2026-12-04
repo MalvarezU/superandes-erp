@@ -16,7 +16,7 @@
     "prisma:studio": "prisma studio",
     "deploy": "nest deploy",
     "format": "prettier --write \"src/**/*.ts\" \"!src/generated/**\" \"test/**/*.ts\" \"prisma/**/*.ts\" prisma.config.ts package.json jest.config.ts test/jest-e2e.json",
-    "start": "nest start",
+    "start": "npx prisma migrate deploy && nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main.js",
