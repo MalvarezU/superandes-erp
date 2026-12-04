@@ -9,6 +9,9 @@ const databaseUrl =
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
+  migrations: {
+    seed: 'tsx prisma/seed.ts',
+  },
   datasource: {
     url: databaseUrl,
   },
