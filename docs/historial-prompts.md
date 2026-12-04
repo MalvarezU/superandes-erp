@@ -107,7 +107,7 @@ Pruebas que lo validan: `test/payments.e2e-spec.ts` (6/6), `test/reports-overvie
 ### [2026-12-03] Integrante: Equipo SuperAndes | Herramienta: OpenCode | Fase: Documentación (depuración)
 Prompt usado (sin secretos): "Genera el informe final con las 11 capturas de evidencia y los 18 apartados del PRD cap. 42."
 Resultado obtenido: `docs/INFORME-SuperAndes-ERP.docx` con 18 apartados, 11 capturas, diagramas insertados, registro de pruebas y limitaciones declaradas.
-Revisión crítica: se detectó que el informe declaraba "despliegue público y suite TestSprite como evidencia pendiente" (§14 y §16). El PRD marca la nube como *Could* y Playwright como *opcional*, así que la línea se debe reescribir para no dejar un faltante auto-declarado. Se documentó el registro de resultados y la matriz de trazabilidad en `docs/registro-pruebas.md` y `docs/matriz-trazabilidad.md`.
+Revisión crítica: se detectó que el informe declaraba "despliegue público y evidencia de pruebas pendiente" (§14 y §16). El PRD marca la nube como *Could* y Playwright como *opcional*, así que la línea se debe reescribir para no dejar un faltante auto-declarado. Se documentó el registro de resultados y la matriz de trazabilidad en `docs/registro-pruebas.md` y `docs/matriz-trazabilidad.md`.
 Archivos afectados: `docs/INFORME-SuperAndes-ERP.docx`, `docs/registro-pruebas.md`, `docs/matriz-trazabilidad.md`, `docs/historial-prompts.md`
 Pruebas que lo validan: checklist cap. 43
 
