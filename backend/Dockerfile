@@ -4,6 +4,7 @@ WORKDIR /app
 
 # Install dependencies (including devDeps for build)
 COPY package.json package-lock.json ./
+COPY prisma ./prisma
 RUN npm ci
 
 # Copy source
